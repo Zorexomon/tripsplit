@@ -240,6 +240,57 @@ function StopEventsView({
     await onSaveEvents(events.filter((ev) => ev.id !== id));
   }
 
+  const [guide, setGuide] = useState<{
+    source: 'ai' | 'curated';
+    places: string[];
+    foods: string[];
+    travelTip: string;
+  } | null>(null);
+  const [loadingGuide, setLoadingGuide] = useState(false);
+
+  async function handleToggleGuide() {
+    if (guide) {
+      setGuide(null);
+      return;
+    }
+    setLoadingGuide(true);
+    try {
+      const res = await fetch('/api/stop-guide', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          city: stop.location_name,
+          duration: stop.duration_text ?? undefined,
+          travelMode: stop.travel_mode_to_next ?? undefined,
+        }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        source: 'ai' | 'curated';
+        places: string[];
+        foods: string[];
+        travelTip: string;
+      };
+      setGuide(data);
+    } finally {
+      setLoadingGuide(false);
+    }
+  }
+
+  async function handleAddSuggestedEvent(title: string) {
+    const next: StopEvent[] = [
+      ...events,
+      {
+        id: crypto.randomUUID(),
+        title,
+        date: minDate || null,
+        time: null,
+        notes: 'Added from AI Stop Guide',
+      },
+    ];
+    await onSaveEvents(next);
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
@@ -263,15 +314,98 @@ function StopEventsView({
         </div>
 
         {!isClosed && (
-          <button
-            type="button"
-            onClick={() => setShowAdd((s) => !s)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
-          >
-            <Plus className="h-4 w-4" /> Add Event / Place
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleGuide}
+              disabled={loadingGuide}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-60"
+            >
+              <Compass className="h-4 w-4" />
+              {loadingGuide
+                ? 'Loading...'
+                : guide
+                ? 'Hide AI Guide'
+                : 'AI Stop Guide'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAdd((s) => !s)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+            >
+              <Plus className="h-4 w-4" /> Add Event / Place
+            </button>
+          </div>
         )}
       </div>
+
+      {guide && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 text-xs shadow-sm">
+          <div className="mb-2.5 flex items-center justify-between">
+            <span className="text-sm font-bold text-emerald-950">
+              AI Travel &amp; Food Guide — {stop.location_name}
+            </span>
+            <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+              {guide.source === 'ai' ? 'AI Suggestions' : 'Curated Tips'}
+            </span>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <p className="mb-1.5 flex items-center gap-1 font-semibold text-slate-800">
+                <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                Places to Visit
+              </p>
+              <ul className="space-y-1.5">
+                {guide.places.map((p) => (
+                  <li
+                    key={p}
+                    className="flex items-center justify-between gap-2 text-slate-700"
+                  >
+                    <span>• {p}</span>
+                    {!isClosed && (
+                      <button
+                        type="button"
+                        onClick={() => handleAddSuggestedEvent(p)}
+                        className="shrink-0 rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-600 shadow-2xs hover:bg-indigo-50"
+                      >
+                        + Add Event
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="mb-1.5 flex items-center gap-1 font-semibold text-slate-800">
+                <Utensils className="h-3.5 w-3.5 text-amber-600" />
+                Local Food
+              </p>
+              <ul className="space-y-1.5">
+                {guide.foods.map((f) => (
+                  <li
+                    key={f}
+                    className="flex items-center justify-between gap-2 text-slate-700"
+                  >
+                    <span>• {f}</span>
+                    {!isClosed && (
+                      <button
+                        type="button"
+                        onClick={() => handleAddSuggestedEvent(f)}
+                        className="shrink-0 rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-600 shadow-2xs hover:bg-indigo-50"
+                      >
+                        + Add Event
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <p className="mt-3 border-t border-emerald-200/70 pt-2 text-[11px] text-emerald-900">
+            <strong>Tip:</strong> {guide.travelTip}
+          </p>
+        </div>
+      )}
 
       {showAdd && !isClosed && (
         <form
@@ -523,72 +657,6 @@ export default function RoutePlanner({
   const [newTimeSlot, setNewTimeSlot] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [saving, setSaving] = useState(false);
-
-  // Stop Guide (suggestion-only) state
-  const [guideByStopId, setGuideByStopId] = useState<
-    Record<
-      string,
-      {
-        source: 'ai' | 'curated';
-        places: string[];
-        foods: string[];
-        travelTip: string;
-      }
-    >
-  >({});
-  const [loadingGuideId, setLoadingGuideId] = useState<string | null>(null);
-
-  async function handleToggleGuide(stop: RouteStop) {
-    if (guideByStopId[stop.id]) {
-      setGuideByStopId((prev) => {
-        const copy = { ...prev };
-        delete copy[stop.id];
-        return copy;
-      });
-      return;
-    }
-
-    setLoadingGuideId(stop.id);
-    try {
-      const res = await fetch('/api/stop-guide', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          city: stop.location_name,
-          duration: stop.duration_text ?? undefined,
-          travelMode: stop.travel_mode_to_next ?? undefined,
-        }),
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as {
-        source: 'ai' | 'curated';
-        places: string[];
-        foods: string[];
-        travelTip: string;
-      };
-      setGuideByStopId((prev) => ({ ...prev, [stop.id]: data }));
-    } finally {
-      setLoadingGuideId(null);
-    }
-  }
-
-  async function handleQuickAddSuggestion(stop: RouteStop, title: string) {
-    const existing = stop.events ?? [];
-    const nextEvents: StopEvent[] = [
-      ...existing,
-      {
-        id: crypto.randomUUID(),
-        title,
-        date: stop.arrival_at?.slice(0, 10) || trip.start_date,
-        time: null,
-        notes: 'Added from Stop Guide',
-      },
-    ];
-    const nextStops = stops.map((s) =>
-      s.id === stop.id ? { ...s, events: nextEvents } : s
-    );
-    await persist(nextStops);
-  }
 
   // dnd-kit sensors
   const sensors = useSensors(
@@ -1663,109 +1731,19 @@ export default function RoutePlanner({
                                 )}
                               </div>
                             )}
-
-                            {!isSingleCityTrip && guideByStopId[stop.id] && (
-                              <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 text-xs">
-                                <div className="mb-2 flex items-center justify-between">
-                                  <span className="font-bold text-emerald-900">
-                                    Travel &amp; Food Guide — {stop.location_name}
-                                  </span>
-                                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                                    {guideByStopId[stop.id].source === 'ai'
-                                      ? 'AI Suggestions'
-                                      : 'Curated Tips'}
-                                  </span>
-                                </div>
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                  <div>
-                                    <p className="mb-1 flex items-center gap-1 font-semibold text-slate-800">
-                                      <MapPin className="h-3 w-3 text-emerald-600" />
-                                      Places to Visit
-                                    </p>
-                                    <ul className="space-y-1">
-                                      {guideByStopId[stop.id].places.map((p) => (
-                                        <li
-                                          key={p}
-                                          className="flex items-center justify-between gap-2 text-slate-700"
-                                        >
-                                          <span>• {p}</span>
-                                          {!isClosed && (
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                handleQuickAddSuggestion(stop, p)
-                                              }
-                                              className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 hover:bg-indigo-50"
-                                            >
-                                              + Event
-                                            </button>
-                                          )}
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  </div>
-                                  <div>
-                                    <p className="mb-1 flex items-center gap-1 font-semibold text-slate-800">
-                                      <Utensils className="h-3 w-3 text-amber-600" />
-                                      Local Food
-                                    </p>
-                                    <ul className="space-y-1">
-                                      {guideByStopId[stop.id].foods.map((f) => (
-                                        <li
-                                          key={f}
-                                          className="flex items-center justify-between gap-2 text-slate-700"
-                                        >
-                                          <span>• {f}</span>
-                                          {!isClosed && (
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                handleQuickAddSuggestion(stop, f)
-                                              }
-                                              className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 hover:bg-indigo-50"
-                                            >
-                                              + Event
-                                            </button>
-                                          )}
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  </div>
-                                </div>
-                                <p className="mt-2 border-t border-emerald-200/70 pt-2 text-[11px] text-emerald-900">
-                                  <strong>Tip:</strong>{' '}
-                                  {guideByStopId[stop.id].travelTip}
-                                </p>
-                              </div>
-                            )}
                         </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1">
                         {!isSingleCityTrip && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleGuide(stop)}
-                              disabled={loadingGuideId === stop.id}
-                              className="mr-1 inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-60"
-                            >
-                              <Compass className="h-3.5 w-3.5" />
-                              {loadingGuideId === stop.id
-                                ? 'Loading...'
-                                : guideByStopId[stop.id]
-                                ? 'Hide Guide'
-                                : 'Stop Guide'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setFocusedStopId(stop.id)}
-                              className="mr-1 inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
-                            >
-                              <Sparkles className="h-3.5 w-3.5" />
-                              Plan Events{eventCount > 0 ? ` (${eventCount})` : ''}
-                            </button>
-                          </>
+                          <button
+                            type="button"
+                            onClick={() => setFocusedStopId(stop.id)}
+                            className="mr-1 inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                            Plan Events{eventCount > 0 ? ` (${eventCount})` : ''}
+                          </button>
                         )}
                         {!isClosed && (
                           <>
