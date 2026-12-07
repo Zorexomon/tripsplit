@@ -528,12 +528,27 @@ export default function RoutePlanner({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
+  const destinationStop =
+    !isSingleCityTrip && stops.length >= 2 ? stops[stops.length - 1] : null;
+  const effectiveEndDate = isSingleCityTrip
+    ? trip.end_date
+    : destinationStop
+    ? (
+        destinationStop.arrival_at ||
+        destinationStop.departure_at ||
+        ''
+      ).slice(0, 10)
+    : trip.end_date && trip.end_date > trip.start_date
+    ? trip.end_date
+    : '';
   const hasEndDate = Boolean(
-    trip.end_date && trip.end_date.trim() && trip.end_date >= trip.start_date
+    effectiveEndDate &&
+      effectiveEndDate.trim() &&
+      effectiveEndDate >= trip.start_date
   );
   const totalTripNights = useMemo(
-    () => (hasEndDate ? diffCalendarDays(trip.start_date, trip.end_date) : 0),
-    [hasEndDate, trip.start_date, trip.end_date]
+    () => (hasEndDate ? diffCalendarDays(trip.start_date, effectiveEndDate) : 0),
+    [hasEndDate, trip.start_date, effectiveEndDate]
   );
   const allocatedNights = useMemo(
     () => stops.reduce((sum, s) => sum + getStopNights(s), 0),
@@ -625,6 +640,12 @@ export default function RoutePlanner({
       return;
     }
 
+    if (stops.length === 1) {
+      setNewArrivalDate('');
+      setNewDepartureDate('');
+      return;
+    }
+
     const prevStop = stops[Math.max(0, index - 1)];
     const rawStart =
       prevStop?.departure_at?.slice(0, 10) ||
@@ -632,11 +653,11 @@ export default function RoutePlanner({
       trip.start_date;
 
     const clampedStart = hasEndDate
-      ? clampYmd(rawStart, trip.start_date, trip.end_date)
+      ? clampYmd(rawStart, trip.start_date, effectiveEndDate)
       : clampYmd(rawStart, trip.start_date);
 
     const maxDep = hasEndDate
-      ? minYmd(trip.end_date, addDaysYmd(clampedStart, availableNightsLeft))
+      ? minYmd(effectiveEndDate, addDaysYmd(clampedStart, availableNightsLeft))
       : undefined;
 
     const defaultDep = addDaysYmd(
@@ -669,17 +690,17 @@ export default function RoutePlanner({
       setEditArrivalDate(startVal);
       setEditDepartureDate(startVal);
     } else if (isLast && stops.length > 1) {
-      const endVal =
-        stop.arrival_at?.slice(0, 10) ||
-        stop.departure_at?.slice(0, 10) ||
-        trip.end_date ||
-        trip.start_date;
+      const endVal = (
+        stop.arrival_at ||
+        stop.departure_at ||
+        ''
+      ).slice(0, 10);
       setEditArrivalDate(endVal);
       setEditDepartureDate(endVal);
     } else {
       const rawArr = stop.arrival_at?.slice(0, 10) || trip.start_date;
       const arr = hasEndDate
-        ? clampYmd(rawArr, trip.start_date, trip.end_date)
+        ? clampYmd(rawArr, trip.start_date, effectiveEndDate)
         : clampYmd(rawArr, trip.start_date);
       const rawDep = stop.departure_at?.slice(0, 10) || arr;
       const dep = rawDep < arr ? arr : rawDep;
@@ -831,9 +852,16 @@ export default function RoutePlanner({
     const idx =
       stops.length === 1 ? 1 : insertAtIndex ?? Math.max(1, stops.length - 1);
 
+    const hasBothDates = Boolean(newArrivalDate && newDepartureDate);
     const safeDep =
-      newDepartureDate < newArrivalDate ? newArrivalDate : newDepartureDate;
-    const durationText = formatStayDuration(newArrivalDate, safeDep);
+      newArrivalDate && newDepartureDate
+        ? newDepartureDate < newArrivalDate
+          ? newArrivalDate
+          : newDepartureDate
+        : '';
+    const durationText = hasBothDates
+      ? formatStayDuration(newArrivalDate, safeDep)
+      : '';
 
     const prevPos = stops[idx - 1]?.position ?? (idx > 0 ? idx * 1000 : undefined);
     const nextPos = stops[idx]?.position ?? (idx < stops.length ? (idx + 1) * 1000 : undefined);
@@ -854,6 +882,51 @@ export default function RoutePlanner({
     const copy = [...stops];
     copy.splice(idx, 0, newStop);
 
+    // Adjust upper adjoining intermediate stop (e.g., Paris) if its departure overlaps newStop's arrival
+    if (idx - 1 > 0 && newArrivalDate) {
+      const upper = copy[idx - 1];
+      const upperArr = upper.arrival_at?.slice(0, 10);
+      const upperDep = upper.departure_at?.slice(0, 10);
+      if (upperArr && upperDep && upperDep > newArrivalDate) {
+        const adjArr = upperArr > newArrivalDate ? newArrivalDate : upperArr;
+        const adjDep = newArrivalDate;
+        copy[idx - 1] = {
+          ...upper,
+          arrival_at: `${adjArr}T10:00:00.000Z`,
+          departure_at: `${adjDep}T10:00:00.000Z`,
+          duration_text: formatStayDuration(adjArr, adjDep),
+        };
+      }
+    }
+
+    // Adjust lower adjoining stop (e.g., London) or populate blank Destination from upper stop's departure
+    if (idx + 1 < copy.length) {
+      const lower = copy[idx + 1];
+      const isLowerDestination = idx + 1 === copy.length - 1;
+
+      if (isLowerDestination) {
+        if (!lower.arrival_at && !lower.departure_at && hasBothDates && safeDep) {
+          copy[idx + 1] = {
+            ...lower,
+            arrival_at: `${safeDep}T12:00:00.000Z`,
+          };
+        }
+      } else if (safeDep) {
+        const lowerArr = lower.arrival_at?.slice(0, 10);
+        const lowerDep = lower.departure_at?.slice(0, 10);
+        if (lowerArr && lowerDep && lowerArr < safeDep) {
+          const adjArr = safeDep;
+          const adjDep = lowerDep < safeDep ? safeDep : lowerDep;
+          copy[idx + 1] = {
+            ...lower,
+            arrival_at: `${adjArr}T10:00:00.000Z`,
+            departure_at: `${adjDep}T10:00:00.000Z`,
+            duration_text: formatStayDuration(adjArr, adjDep),
+          };
+        }
+      }
+    }
+
     setNewLocation('');
     setNewNotes('');
     setInsertAtIndex(null);
@@ -864,10 +937,10 @@ export default function RoutePlanner({
   const isAddingDestinationStop = !isSingleCityTrip && stops.length === 1;
   const addMinArrival = trip.start_date;
   const addMaxArrival =
-    hasEndDate && !isAddingDestinationStop ? trip.end_date : undefined;
+    hasEndDate && !isAddingDestinationStop ? effectiveEndDate : undefined;
   const addMaxDeparture =
     hasEndDate && !isAddingDestinationStop
-      ? minYmd(trip.end_date, addDaysYmd(newArrivalDate, availableNightsLeft))
+      ? minYmd(effectiveEndDate, addDaysYmd(newArrivalDate, availableNightsLeft))
       : undefined;
 
   const newStopPreviewDuration = formatStayDuration(
@@ -905,7 +978,7 @@ export default function RoutePlanner({
             <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
               <Calendar className="h-3 w-3 text-indigo-500" />
               {hasEndDate
-                ? `${trip.start_date} → ${trip.end_date} (${totalTripNights} nights / ${totalTripNights + 1} days)`
+                ? `${trip.start_date} → ${effectiveEndDate} (${totalTripNights} nights / ${totalTripNights + 1} days)`
                 : `Starts ${trip.start_date} • End date not set yet`}
             </span>
             {!isSingleCityTrip &&
@@ -1058,11 +1131,12 @@ export default function RoutePlanner({
 
               <div>
                 <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-indigo-950">
-                  <Calendar className="h-3 w-3" /> Arrival Date
+                  <Calendar className="h-3 w-3" />{' '}
+                  {isAddingDestinationStop ? 'Trip End (Optional)' : 'Arrival Date'}
                 </label>
                 <input
                   type="date"
-                  required
+                  required={!isAddingDestinationStop}
                   min={addMinArrival}
                   max={addMaxArrival}
                   value={newArrivalDate}
@@ -1072,7 +1146,7 @@ export default function RoutePlanner({
                     const nextMax =
                       hasEndDate && !isAddingDestinationStop
                         ? minYmd(
-                            trip.end_date,
+                            effectiveEndDate,
                             addDaysYmd(val, availableNightsLeft)
                           )
                         : undefined;
@@ -1086,20 +1160,22 @@ export default function RoutePlanner({
                 />
               </div>
 
-              <div>
-                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-indigo-950">
-                  <Calendar className="h-3 w-3" /> Departure Date
-                </label>
-                <input
-                  type="date"
-                  required
-                  min={newArrivalDate}
-                  max={addMaxDeparture}
-                  value={newDepartureDate}
-                  onChange={(e) => setNewDepartureDate(e.target.value)}
-                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
+              {!isAddingDestinationStop && (
+                <div>
+                  <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-indigo-950">
+                    <Calendar className="h-3 w-3" /> Departure Date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    min={newArrivalDate}
+                    max={addMaxDeparture}
+                    value={newDepartureDate}
+                    onChange={(e) => setNewDepartureDate(e.target.value)}
+                    className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-indigo-950">
@@ -1192,11 +1268,13 @@ export default function RoutePlanner({
                 const availableForThisEdit = availableNightsLeft + getStopNights(stop);
                 const editMinArrival = trip.start_date;
                 const editMaxArrival =
-                  hasEndDate && !isEditingOpenDestination ? trip.end_date : undefined;
+                  hasEndDate && !isEditingOpenDestination
+                    ? effectiveEndDate
+                    : undefined;
                 const editMaxDeparture =
                   hasEndDate && !isEditingOpenDestination && editArrivalDate
                     ? minYmd(
-                        trip.end_date,
+                        effectiveEndDate,
                         addDaysYmd(editArrivalDate, availableForThisEdit)
                       )
                     : undefined;
@@ -1475,16 +1553,12 @@ export default function RoutePlanner({
                               ).slice(0, 10)}
                             </p>
                           ) : isLast && stops.length > 1 ? (
-                            (stop.arrival_at || stop.departure_at || trip.end_date) && (
-                              <p className="mt-1 text-xs text-slate-500">
-                                Trip End:{' '}
-                                {(
-                                  stop.arrival_at ||
-                                  stop.departure_at ||
-                                  trip.end_date
-                                ).slice(0, 10)}
-                              </p>
-                            )
+                            <p className="mt-1 text-xs text-slate-500">
+                              Trip End:{' '}
+                              {stop.arrival_at || stop.departure_at
+                                ? (stop.arrival_at || stop.departure_at || '').slice(0, 10)
+                                : 'Not set'}
+                            </p>
                           ) : (
                             (stop.arrival_at || stop.departure_at) && (
                               <p className="mt-1 text-xs text-slate-500">

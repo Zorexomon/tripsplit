@@ -70,6 +70,16 @@ create index if not exists idx_route_stops_trip on public.route_stops(trip_id, o
 create index if not exists idx_expenses_trip on public.expenses(trip_id, expense_date);
 create index if not exists idx_expense_splits_expense on public.expense_splits(expense_id);
 
+-- Grant table permissions for anon & authenticated roles
+grant usage on schema public to anon, authenticated;
+grant all on table
+  public.trips,
+  public.trip_members,
+  public.route_stops,
+  public.expenses,
+  public.expense_splits
+to anon, authenticated;
+
 -- Permissive RLS for frictionless collaborative join-code access
 alter table public.trips enable row level security;
 alter table public.trip_members enable row level security;
