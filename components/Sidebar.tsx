@@ -1,0 +1,378 @@
+'use client';
+
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import {
+  Compass,
+  Home,
+  Briefcase,
+  Handshake,
+  User,
+  Map,
+  Receipt,
+  Users,
+  BarChart3,
+  Menu,
+  X,
+  Database,
+  PanelLeftClose,
+  PanelLeftOpen,
+  LogOut,
+  LogIn,
+  Shield,
+} from 'lucide-react';
+import { isSupabaseConfigured } from '@/lib/supabase';
+import {
+  AUTH_CHANGE_EVENT,
+  logoutSession,
+  type AuthSession,
+} from '@/lib/auth';
+
+function subscribeAuthStore(callback: () => void) {
+  window.addEventListener(AUTH_CHANGE_EVENT, callback);
+  window.addEventListener('storage', callback);
+  return () => {
+    window.removeEventListener(AUTH_CHANGE_EVENT, callback);
+    window.removeEventListener('storage', callback);
+  };
+}
+
+function getAuthRawSnapshot(): string | null {
+  return window.localStorage.getItem('tripsplit_auth_session_v1');
+}
+
+export default function Sidebar() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+  const rawSession = useSyncExternalStore(
+    subscribeAuthStore,
+    getAuthRawSnapshot,
+    () => null
+  );
+  const session = useMemo<AuthSession | null>(() => {
+    if (!rawSession) return null;
+    try {
+      return JSON.parse(rawSession) as AuthSession;
+    } catch {
+      return null;
+    }
+  }, [rawSession]);
+
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Hide sidebar only on the Login/Pitch landing page when logged out.
+  // In the demo experience (or any sub-route) when logged out, show the retractable Guest sidebar.
+  if (!mounted || (!session && pathname === '/')) {
+    return null;
+  }
+
+  const isGuest = !session;
+  const tripMatch = pathname.match(/^\/trip\/([^/]+)/);
+  const activeTripId = tripMatch ? tripMatch[1] : null;
+  const activeTab = searchParams.get('tab') ?? 'route';
+
+  const navItems = isGuest
+    ? [
+        { href: '/', label: 'Home (Sign In)', icon: Home },
+        { href: '/profile', label: 'Guest Profile', icon: User },
+      ]
+    : [
+        { href: '/', label: 'Home', icon: Home },
+        { href: '/trips', label: 'My Trips', icon: Briefcase },
+        { href: '/settlements', label: 'Settlements', icon: Handshake },
+        { href: '/profile', label: 'Profile', icon: User },
+      ];
+
+  const tripShortcuts = activeTripId
+    ? [
+        { key: 'route', label: 'Route Planner', icon: Map },
+        { key: 'expenses', label: 'Expenses & Balances', icon: Receipt },
+        { key: 'members', label: 'Members', icon: Users },
+        { key: 'settlement', label: 'Analytics & Settle', icon: BarChart3 },
+      ]
+    : [];
+
+  function handleLogout() {
+    logoutSession();
+    setMobileOpen(false);
+    router.push('/');
+  }
+
+  const renderSidebarBody = (isCollapsed: boolean) => (
+    <div className="flex h-full flex-col justify-between bg-white px-3 py-4">
+      <div className="space-y-5">
+        {/* Brand + Retract Toggle */}
+        <div
+          className={`flex items-center ${
+            isCollapsed ? 'justify-center' : 'justify-between px-1.5'
+          }`}
+        >
+          {!isCollapsed && (
+            <Link
+              href="/"
+              onClick={() => setMobileOpen(false)}
+              className="flex items-center gap-2.5"
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+                <Compass className="h-5 w-5" />
+              </div>
+              <div>
+                <span className="block text-base font-bold tracking-tight text-slate-900">
+                  TripSplit
+                </span>
+                <span className="block text-[11px] font-medium text-slate-400">
+                  Plan &amp; Settle
+                </span>
+              </div>
+            </Link>
+          )}
+
+          {/* Desktop Retract / Expand Button */}
+          <button
+            type="button"
+            onClick={() => setCollapsed((c) => !c)}
+            className="hidden rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 lg:inline-flex"
+            title={isCollapsed ? 'Expand sidebar' : 'Retract sidebar'}
+            aria-label={isCollapsed ? 'Expand sidebar' : 'Retract sidebar'}
+          >
+            {isCollapsed ? (
+              <PanelLeftOpen className="h-5 w-5" />
+            ) : (
+              <PanelLeftClose className="h-5 w-5" />
+            )}
+          </button>
+
+          {/* Mobile Close Button */}
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 lg:hidden"
+            aria-label="Close sidebar"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Main Navigation */}
+        <nav className="space-y-1">
+          {!isCollapsed && (
+            <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Menu
+            </p>
+          )}
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive =
+              item.href === '/'
+                ? pathname === '/'
+                : pathname.startsWith(item.href);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                title={isCollapsed ? item.label : undefined}
+                onClick={() => setMobileOpen(false)}
+                className={`flex items-center rounded-xl py-2.5 text-sm font-medium transition ${
+                  isCollapsed ? 'justify-center px-2' : 'gap-3 px-3'
+                } ${
+                  isActive
+                    ? 'bg-indigo-50 text-indigo-700'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <Icon
+                  className={`h-4 w-4 shrink-0 ${
+                    isActive ? 'text-indigo-600' : 'text-slate-400'
+                  }`}
+                />
+                {!isCollapsed && <span>{item.label}</span>}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Contextual Trip Workspace Shortcuts */}
+        {activeTripId && (
+          <nav className="space-y-1 border-t border-slate-100 pt-4">
+            {!isCollapsed && (
+              <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Current Trip
+              </p>
+            )}
+            {tripShortcuts.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.key;
+
+              return (
+                <Link
+                  key={item.key}
+                  href={`/trip/${activeTripId}?tab=${item.key}`}
+                  title={isCollapsed ? item.label : undefined}
+                  onClick={() => setMobileOpen(false)}
+                  className={`flex items-center rounded-xl py-2 text-sm font-medium transition ${
+                    isCollapsed ? 'justify-center px-2' : 'gap-3 px-3'
+                  } ${
+                    isActive
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      isActive ? 'text-white' : 'text-slate-400'
+                    }`}
+                  />
+                  {!isCollapsed && <span>{item.label}</span>}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
+      </div>
+
+      {/* Footer: User Info, Sync Mode & Auth Action */}
+      <div className="space-y-2.5 border-t border-slate-100 pt-3">
+        {!isCollapsed && (
+          <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-xs font-semibold text-slate-900">
+                {session ? session.displayName : 'Guest Account'}
+              </span>
+              {session?.role === 'admin' ? (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                  <Shield className="h-2.5 w-2.5" />
+                  Admin
+                </span>
+              ) : isGuest ? (
+                <span className="inline-flex shrink-0 items-center rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                  Guest
+                </span>
+              ) : null}
+            </div>
+            <p className="mt-0.5 truncate text-[11px] text-slate-500">
+              {session
+                ? session.email
+                : 'Demo mode • Changes not saved to DB'}
+            </p>
+          </div>
+        )}
+
+        <div
+          title={
+            isGuest
+              ? 'Ephemeral Demo (Not logged to DB)'
+              : isSupabaseConfigured
+                ? 'Supabase Realtime'
+                : 'Local Sync Mode'
+          }
+          className={`flex items-center rounded-xl bg-slate-50 py-2 text-xs text-slate-600 ${
+            isCollapsed ? 'justify-center px-2' : 'gap-2 px-3'
+          }`}
+        >
+          <Database className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+          {!isCollapsed && (
+            <span className="truncate font-medium">
+              {isGuest
+                ? 'Ephemeral Demo'
+                : isSupabaseConfigured
+                  ? 'Supabase Realtime'
+                  : 'Local Sync Mode'}
+            </span>
+          )}
+          {!isCollapsed && (
+            <span
+              className={`ml-auto h-2 w-2 rounded-full ${
+                isGuest
+                  ? 'bg-amber-400'
+                  : isSupabaseConfigured
+                    ? 'bg-emerald-500'
+                    : 'bg-indigo-500'
+              }`}
+            />
+          )}
+        </div>
+
+        {isGuest ? (
+          <Link
+            href="/"
+            onClick={() => setMobileOpen(false)}
+            title={isCollapsed ? 'Sign In' : undefined}
+            className={`flex w-full items-center rounded-xl py-2 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50 ${
+              isCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3'
+            }`}
+          >
+            <LogIn className="h-4 w-4 shrink-0" />
+            {!isCollapsed && <span>Sign In / Register</span>}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={handleLogout}
+            title={isCollapsed ? 'Sign Out' : undefined}
+            className={`flex w-full items-center rounded-xl py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 ${
+              isCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3'
+            }`}
+          >
+            <LogOut className="h-4 w-4 shrink-0" />
+            {!isCollapsed && <span>Sign Out</span>}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Mobile Top Bar */}
+      <div className="sticky top-0 z-40 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-md lg:hidden">
+        <Link href="/" className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
+            <Compass className="h-4 w-4" />
+          </div>
+          <span className="text-base font-bold text-slate-900">TripSplit</span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          aria-label="Open menu"
+        >
+          <Menu className="h-4 w-4" />
+          Menu
+        </button>
+      </div>
+
+      {/* Desktop Retractable Sidebar */}
+      <aside
+        className={`hidden shrink-0 border-r border-slate-200 bg-white transition-all duration-200 lg:sticky lg:top-0 lg:block lg:h-screen ${
+          collapsed ? 'w-16' : 'w-64'
+        }`}
+      >
+        {renderSidebarBody(collapsed)}
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside className="relative z-10 h-full w-64 border-r border-slate-200 bg-white shadow-xl">
+            {renderSidebarBody(false)}
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}

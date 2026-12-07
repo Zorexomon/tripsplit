@@ -1,0 +1,1634 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
+  MapPin,
+  Plus,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
+  ArrowLeft,
+  Car,
+  Bus,
+  Train,
+  Plane,
+  Bike,
+  Footprints,
+  Clock,
+  Pencil,
+  Check,
+  X,
+  Calendar,
+  GripVertical,
+  Sparkles,
+} from 'lucide-react';
+import {
+  getMidpointPosition,
+  saveStopsOrder,
+  updateTripDetails,
+} from '@/lib/trip-store';
+import type { RouteStop, StopEvent, TravelMode, Trip } from '@/lib/types';
+import CityAutocomplete from './CityAutocomplete';
+
+const RouteMap = dynamic(() => import('./RouteMap'), { ssr: false });
+
+function SortableStopCard({
+  id,
+  disabled,
+  children,
+}: {
+  id: string;
+  disabled: boolean;
+  children: (handleProps: Record<string, unknown>) => React.ReactNode;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id, disabled });
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.6 : 1,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style}>
+      {children({ ...attributes, ...listeners })}
+    </div>
+  );
+}
+
+interface RoutePlannerProps {
+  trip: Trip;
+  tripId: string;
+  stops: RouteStop[];
+  isClosed: boolean;
+  onRefresh: () => void;
+}
+
+const TRAVEL_MODES: Array<{
+  value: TravelMode;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { value: 'car', label: 'Car / Cab', icon: Car },
+  { value: 'bus', label: 'Bus', icon: Bus },
+  { value: 'train', label: 'Train', icon: Train },
+  { value: 'flight', label: 'Flight', icon: Plane },
+  { value: 'bike', label: 'Bike / 2-Wheeler', icon: Bike },
+  { value: 'walk', label: 'Walking', icon: Footprints },
+];
+
+function diffCalendarDays(startYmd: string, endYmd: string): number {
+  if (!startYmd || !endYmd) return 0;
+  const [sy, sm, sd] = startYmd.slice(0, 10).split('-').map(Number);
+  const [ey, em, ed] = endYmd.slice(0, 10).split('-').map(Number);
+  if (!sy || !sm || !sd || !ey || !em || !ed) return 0;
+  const sUtc = Date.UTC(sy, sm - 1, sd);
+  const eUtc = Date.UTC(ey, em - 1, ed);
+  return Math.max(0, Math.round((eUtc - sUtc) / 86400000));
+}
+
+function addDaysYmd(ymd: string, days: number): string {
+  if (!ymd || ymd.length < 10) return '';
+  const [y, m, d] = ymd.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d || Number.isNaN(days)) return '';
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  if (Number.isNaN(dt.getTime())) return '';
+  return dt.toISOString().slice(0, 10);
+}
+
+function minYmd(a: string, b: string): string {
+  if (!a) return b;
+  if (!b) return a;
+  return a <= b ? a : b;
+}
+
+function clampYmd(val: string, min?: string, max?: string): string {
+  let res = val;
+  if (min && res < min) res = min;
+  if (max && res > max) res = max;
+  return res;
+}
+
+function formatStayDuration(arrivalYmd: string, departureYmd: string): string {
+  if (!arrivalYmd || !departureYmd) return '';
+  const nights = diffCalendarDays(arrivalYmd, departureYmd);
+  const days = nights + 1;
+  if (nights === 0) return '1 day (0 nights)';
+  return `${nights} night${nights === 1 ? '' : 's'} / ${days} days`;
+}
+
+function getStopNights(stop: RouteStop): number {
+  if (!stop.arrival_at || !stop.departure_at) return 0;
+  return diffCalendarDays(stop.arrival_at.slice(0, 10), stop.departure_at.slice(0, 10));
+}
+
+/**
+ * Single-city event planner for a specific stop inside a Multi-City trip.
+ */
+function StopEventsView({
+  stop,
+  prevStop,
+  trip,
+  isClosed,
+  saving,
+  onBack,
+  onSaveEvents,
+}: {
+  stop: RouteStop;
+  prevStop: RouteStop | null;
+  trip: Trip;
+  isClosed: boolean;
+  saving: boolean;
+  onBack: () => void;
+  onSaveEvents: (nextEvents: StopEvent[]) => Promise<void>;
+}) {
+  const events = stop.events ?? [];
+  const minDate =
+    prevStop?.departure_at?.slice(0, 10) ||
+    prevStop?.arrival_at?.slice(0, 10) ||
+    stop.arrival_at?.slice(0, 10) ||
+    trip.start_date;
+  const maxDate =
+    stop.departure_at?.slice(0, 10) ||
+    stop.arrival_at?.slice(0, 10) ||
+    (trip.end_date && trip.end_date >= trip.start_date ? trip.end_date : undefined);
+
+  const [showAdd, setShowAdd] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newDate, setNewDate] = useState(minDate);
+  const [newTime, setNewTime] = useState('');
+  const [newNotes, setNewNotes] = useState('');
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDate, setEditDate] = useState('');
+  const [editTime, setEditTime] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+
+  async function handleAdd(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    const next: StopEvent[] = [
+      ...events,
+      {
+        id: crypto.randomUUID(),
+        title: newTitle.trim(),
+        date: newDate || null,
+        time: newTime.trim() || null,
+        notes: newNotes.trim() || null,
+      },
+    ];
+    setNewTitle('');
+    setNewTime('');
+    setNewNotes('');
+    setShowAdd(false);
+    await onSaveEvents(next);
+  }
+
+  async function handleSaveEdit(id: string) {
+    const next = events.map((ev) =>
+      ev.id === id
+        ? {
+            ...ev,
+            title: editTitle.trim() || ev.title,
+            date: editDate || null,
+            time: editTime.trim() || null,
+            notes: editNotes.trim() || null,
+          }
+        : ev
+    );
+    setEditingId(null);
+    await onSaveEvents(next);
+  }
+
+  async function handleMoveEvent(idx: number, dir: -1 | 1) {
+    const target = idx + dir;
+    if (target < 0 || target >= events.length) return;
+    const copy = [...events];
+    const [moved] = copy.splice(idx, 1);
+    copy.splice(target, 0, moved);
+    await onSaveEvents(copy);
+  }
+
+  async function handleDeleteEvent(id: string) {
+    await onSaveEvents(events.filter((ev) => ev.id !== id));
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+        <div>
+          <button
+            type="button"
+            onClick={onBack}
+            className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-500"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Multi-City Route
+          </button>
+          <h3 className="text-lg font-bold text-slate-900">
+            {stop.location_name} — City Events &amp; Places
+          </h3>
+          <p className="text-xs text-slate-500">
+            Single-city mode for {stop.location_name} • {events.length} event
+            {events.length === 1 ? '' : 's'} planned • Available dates: {minDate}
+            {maxDate ? ` to ${maxDate}` : ''}
+          </p>
+        </div>
+
+        {!isClosed && (
+          <button
+            type="button"
+            onClick={() => setShowAdd((s) => !s)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+          >
+            <Plus className="h-4 w-4" /> Add Event / Place
+          </button>
+        )}
+      </div>
+
+      {showAdd && !isClosed && (
+        <form
+          onSubmit={handleAdd}
+          className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-5 shadow-sm"
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <h4 className="text-sm font-bold text-indigo-950">
+              Add Event or Place in {stop.location_name}
+            </h4>
+            <button
+              type="button"
+              onClick={() => setShowAdd(false)}
+              className="rounded-lg p-1 text-slate-500 hover:bg-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-indigo-950">
+                Event / Place Name
+              </label>
+              <input
+                required
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="e.g., Amber Fort, Sunset Cruise"
+                className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-indigo-950">
+                Date
+              </label>
+              <input
+                type="date"
+                min={minDate}
+                max={maxDate}
+                value={newDate}
+                onChange={(e) => setNewDate(e.target.value)}
+                className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-indigo-950">
+                Time / Slot
+              </label>
+              <input
+                value={newTime}
+                onChange={(e) => setNewTime(e.target.value)}
+                placeholder="e.g., 10:00 AM - 1:00 PM"
+                className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-indigo-950">
+                Notes
+              </label>
+              <input
+                value={newNotes}
+                onChange={(e) => setNewNotes(e.target.value)}
+                placeholder="Tickets, dress code, etc."
+                className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+          </div>
+          <div className="mt-3 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAdd(false)}
+              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+            >
+              {saving ? 'Saving...' : 'Save Event'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {events.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+          <Sparkles className="mx-auto mb-2 h-8 w-8 text-slate-300" />
+          <p className="text-sm font-semibold text-slate-900">
+            No events planned in {stop.location_name} yet
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Add places to visit, activities, or dining spots for this city stop.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {events.map((ev, idx) => (
+            <div
+              key={ev.id}
+              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+            >
+              {editingId === ev.id ? (
+                <div className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <input
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      placeholder="Event name"
+                      className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    />
+                    <input
+                      type="date"
+                      min={minDate}
+                      max={maxDate}
+                      value={editDate}
+                      onChange={(e) => setEditDate(e.target.value)}
+                      className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    />
+                    <input
+                      value={editTime}
+                      onChange={(e) => setEditTime(e.target.value)}
+                      placeholder="Time / Slot"
+                      className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    />
+                    <input
+                      value={editNotes}
+                      onChange={(e) => setEditNotes(e.target.value)}
+                      placeholder="Notes"
+                      className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingId(null)}
+                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSaveEdit(ev.id)}
+                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">
+                      {idx + 1}
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-900">
+                        {ev.title}
+                      </h4>
+                      {(ev.date || ev.time) && (
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {ev.date}
+                          {ev.date && ev.time && ' • '}
+                          {ev.time}
+                        </p>
+                      )}
+                      {ev.notes && (
+                        <p className="mt-1 text-xs text-slate-600">{ev.notes}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {!isClosed && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleMoveEvent(idx, -1)}
+                        disabled={idx === 0 || saving}
+                        className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                      >
+                        <ArrowUp className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMoveEvent(idx, 1)}
+                        disabled={idx === events.length - 1 || saving}
+                        className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                      >
+                        <ArrowDown className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(ev.id);
+                          setEditTitle(ev.title);
+                          setEditDate(ev.date ?? '');
+                          setEditTime(ev.time ?? '');
+                          setEditNotes(ev.notes ?? '');
+                        }}
+                        className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteEvent(ev.id)}
+                        disabled={saving}
+                        className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 disabled:opacity-30"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function RoutePlanner({
+  trip,
+  tripId,
+  stops,
+  isClosed,
+  onRefresh,
+}: RoutePlannerProps) {
+  const isSingleCityTrip = trip.trip_mode === 'single_city';
+  const [focusedStopId, setFocusedStopId] = useState<string | null>(null);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editLocation, setEditLocation] = useState('');
+  const [editArrivalDate, setEditArrivalDate] = useState('');
+  const [editDepartureDate, setEditDepartureDate] = useState('');
+  const [editTimeSlot, setEditTimeSlot] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+
+  // Add stop / place state
+  const [insertAtIndex, setInsertAtIndex] = useState<number | null>(null);
+  const [newLocation, setNewLocation] = useState('');
+  const [newArrivalDate, setNewArrivalDate] = useState(trip.start_date);
+  const [newDepartureDate, setNewDepartureDate] = useState(
+    addDaysYmd(trip.start_date, 1)
+  );
+  const [newTimeSlot, setNewTimeSlot] = useState('');
+  const [newNotes, setNewNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  // dnd-kit sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  const hasEndDate = Boolean(
+    trip.end_date && trip.end_date.trim() && trip.end_date >= trip.start_date
+  );
+  const totalTripNights = useMemo(
+    () => (hasEndDate ? diffCalendarDays(trip.start_date, trip.end_date) : 0),
+    [hasEndDate, trip.start_date, trip.end_date]
+  );
+  const allocatedNights = useMemo(
+    () => stops.reduce((sum, s) => sum + getStopNights(s), 0),
+    [stops]
+  );
+  const availableNightsLeft = hasEndDate
+    ? Math.max(0, totalTripNights - allocatedNights)
+    : 0;
+  const availableDaysLeft = hasEndDate
+    ? availableNightsLeft + (availableNightsLeft > 0 ? 1 : 0)
+    : 0;
+
+  async function persist(nextStops: RouteStop[]) {
+    setSaving(true);
+    try {
+      await saveStopsOrder(tripId, nextStops);
+
+      if (!isSingleCityTrip) {
+        const updates: { destination?: string; end_date?: string } = {};
+
+        if (nextStops.length >= 2) {
+          const lastStop = nextStops[nextStops.length - 1];
+          if (
+            !trip.destination.trim() ||
+            lastStop.location_name !== trip.destination
+          ) {
+            updates.destination = lastStop.location_name;
+          }
+
+          const destDate =
+            lastStop.arrival_at?.slice(0, 10) ||
+            lastStop.departure_at?.slice(0, 10);
+          if (!hasEndDate && destDate && destDate >= trip.start_date) {
+            updates.end_date = destDate;
+          } else if (
+            hasEndDate &&
+            destDate &&
+            destDate >= trip.start_date &&
+            destDate !== trip.end_date &&
+            !lastStop.departure_at
+          ) {
+            updates.end_date = destDate;
+          }
+        }
+
+        if (Object.keys(updates).length > 0) {
+          await updateTripDetails(tripId, updates);
+        }
+      }
+
+      onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Drill-down into a specific stop's Single-City Event mode
+  const focusedIdx = focusedStopId
+    ? stops.findIndex((s) => s.id === focusedStopId)
+    : -1;
+  const focusedStop = focusedIdx >= 0 ? stops[focusedIdx] : null;
+  const prevStopForFocused = focusedIdx > 0 ? stops[focusedIdx - 1] : null;
+
+  if (focusedStop && !isSingleCityTrip) {
+    return (
+      <StopEventsView
+        stop={focusedStop}
+        prevStop={prevStopForFocused}
+        trip={trip}
+        isClosed={isClosed}
+        saving={saving}
+        onBack={() => setFocusedStopId(null)}
+        onSaveEvents={async (nextEvents) => {
+          const nextStops = stops.map((s) =>
+            s.id === focusedStop.id ? { ...s, events: nextEvents } : s
+          );
+          await persist(nextStops);
+        }}
+      />
+    );
+  }
+
+  function openAddStopForm(index: number) {
+    setInsertAtIndex(index);
+    if (isSingleCityTrip) {
+      setNewArrivalDate(trip.start_date);
+      setNewDepartureDate(trip.start_date);
+      setNewTimeSlot('');
+      return;
+    }
+
+    const prevStop = stops[Math.max(0, index - 1)];
+    const rawStart =
+      prevStop?.departure_at?.slice(0, 10) ||
+      prevStop?.arrival_at?.slice(0, 10) ||
+      trip.start_date;
+
+    const clampedStart = hasEndDate
+      ? clampYmd(rawStart, trip.start_date, trip.end_date)
+      : clampYmd(rawStart, trip.start_date);
+
+    const maxDep = hasEndDate
+      ? minYmd(trip.end_date, addDaysYmd(clampedStart, availableNightsLeft))
+      : undefined;
+
+    const defaultDep = addDaysYmd(
+      clampedStart,
+      hasEndDate ? Math.min(1, availableNightsLeft) : 1
+    );
+    const clampedDep = maxDep
+      ? clampYmd(defaultDep, clampedStart, maxDep)
+      : defaultDep;
+
+    setNewArrivalDate(clampedStart);
+    setNewDepartureDate(clampedDep);
+  }
+
+  function startEdit(stop: RouteStop, isFirst: boolean, isLast: boolean) {
+    setEditingId(stop.id);
+    setEditLocation(stop.location_name);
+    if (isSingleCityTrip) {
+      setEditArrivalDate(stop.arrival_at?.slice(0, 10) || trip.start_date);
+      setEditTimeSlot(stop.duration_text ?? '');
+      setEditNotes(stop.notes ?? '');
+      return;
+    }
+
+    if (isFirst) {
+      const startVal =
+        stop.departure_at?.slice(0, 10) ||
+        stop.arrival_at?.slice(0, 10) ||
+        trip.start_date;
+      setEditArrivalDate(startVal);
+      setEditDepartureDate(startVal);
+    } else if (isLast && stops.length > 1) {
+      const endVal =
+        stop.arrival_at?.slice(0, 10) ||
+        stop.departure_at?.slice(0, 10) ||
+        trip.end_date ||
+        trip.start_date;
+      setEditArrivalDate(endVal);
+      setEditDepartureDate(endVal);
+    } else {
+      const rawArr = stop.arrival_at?.slice(0, 10) || trip.start_date;
+      const arr = hasEndDate
+        ? clampYmd(rawArr, trip.start_date, trip.end_date)
+        : clampYmd(rawArr, trip.start_date);
+      const rawDep = stop.departure_at?.slice(0, 10) || arr;
+      const dep = rawDep < arr ? arr : rawDep;
+      setEditArrivalDate(arr);
+      setEditDepartureDate(dep);
+    }
+    setEditNotes(stop.notes ?? '');
+  }
+
+  async function saveEdit(stopId: string, isFirst: boolean, isLast: boolean) {
+    if (isSingleCityTrip) {
+      const next = stops.map((s) =>
+        s.id === stopId
+          ? {
+              ...s,
+              location_name: editLocation.trim() || s.location_name,
+              arrival_at: editArrivalDate
+                ? `${editArrivalDate}T10:00:00.000Z`
+                : null,
+              departure_at: null,
+              duration_text: editTimeSlot.trim() || null,
+              notes: editNotes.trim() || null,
+            }
+          : s
+      );
+      setEditingId(null);
+      await persist(next);
+      return;
+    }
+
+    const safeDep =
+      editDepartureDate < editArrivalDate ? editArrivalDate : editDepartureDate;
+    const computedDuration = formatStayDuration(editArrivalDate, safeDep);
+
+    const next = stops.map((s) => {
+      if (s.id !== stopId) return s;
+      if (isFirst) {
+        return {
+          ...s,
+          location_name: editLocation.trim() || s.location_name,
+          duration_text: 'Origin',
+          notes: editNotes.trim() || null,
+          arrival_at: null,
+          departure_at: editArrivalDate
+            ? `${editArrivalDate}T09:00:00.000Z`
+            : null,
+        };
+      }
+      if (isLast && stops.length > 1) {
+        return {
+          ...s,
+          location_name: editLocation.trim() || s.location_name,
+          duration_text: 'Destination',
+          notes: editNotes.trim() || null,
+          arrival_at: editArrivalDate
+            ? `${editArrivalDate}T12:00:00.000Z`
+            : null,
+          departure_at: null,
+        };
+      }
+      return {
+        ...s,
+        location_name: editLocation.trim() || s.location_name,
+        duration_text: computedDuration || s.duration_text,
+        notes: editNotes.trim() || null,
+        arrival_at: editArrivalDate
+          ? `${editArrivalDate}T10:00:00.000Z`
+          : null,
+        departure_at: safeDep ? `${safeDep}T10:00:00.000Z` : null,
+      };
+    });
+    setEditingId(null);
+    await persist(next);
+  }
+
+  function reorderStopsSwappingDates(fromIdx: number, toIdx: number): RouteStop[] {
+    const copy = [...stops];
+    const [moved] = copy.splice(fromIdx, 1);
+    copy.splice(toIdx, 0, moved);
+    if (isSingleCityTrip) {
+      return copy;
+    }
+    return copy.map((stop, idx) => ({
+      ...stop,
+      arrival_at: stops[idx].arrival_at,
+      departure_at: stops[idx].departure_at,
+      duration_text: stops[idx].duration_text,
+    }));
+  }
+
+  async function handleMove(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= stops.length) return;
+    await persist(reorderStopsSwappingDates(index, target));
+  }
+
+  async function handleDndDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = stops.findIndex((s) => s.id === active.id);
+    const newIndex = stops.findIndex((s) => s.id === over.id);
+    if (oldIndex < 0 || newIndex < 0) return;
+    await persist(reorderStopsSwappingDates(oldIndex, newIndex));
+  }
+
+  async function handleDelete(stopId: string) {
+    if (!isSingleCityTrip && stops.length <= 2) {
+      alert('A multi-city route must have at least an origin and a destination.');
+      return;
+    }
+    const next = stops.filter((s) => s.id !== stopId);
+    await persist(next);
+  }
+
+  async function handleModeChange(stopId: string, mode: TravelMode) {
+    const next = stops.map((s) =>
+      s.id === stopId ? { ...s, travel_mode_to_next: mode } : s
+    );
+    await persist(next);
+  }
+
+  async function handleAddStop(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newLocation.trim()) return;
+
+    if (isSingleCityTrip) {
+      const idx = insertAtIndex ?? stops.length;
+      const newPlace: RouteStop = {
+        id: crypto.randomUUID(),
+        trip_id: tripId,
+        order_index: idx,
+        location_name: newLocation.trim(),
+        arrival_at: newArrivalDate ? `${newArrivalDate}T10:00:00.000Z` : null,
+        departure_at: null,
+        duration_text: newTimeSlot.trim() || null,
+        notes: newNotes.trim() || null,
+        travel_mode_to_next: idx === stops.length ? null : 'car',
+      };
+      const copy = [...stops];
+      copy.splice(idx, 0, newPlace);
+      setNewLocation('');
+      setNewTimeSlot('');
+      setNewNotes('');
+      setInsertAtIndex(null);
+      await persist(copy);
+      return;
+    }
+
+    const idx =
+      stops.length === 1 ? 1 : insertAtIndex ?? Math.max(1, stops.length - 1);
+
+    const safeDep =
+      newDepartureDate < newArrivalDate ? newArrivalDate : newDepartureDate;
+    const durationText = formatStayDuration(newArrivalDate, safeDep);
+
+    const prevPos = stops[idx - 1]?.position ?? (idx > 0 ? idx * 1000 : undefined);
+    const nextPos = stops[idx]?.position ?? (idx < stops.length ? (idx + 1) * 1000 : undefined);
+
+    const newStop: RouteStop = {
+      id: crypto.randomUUID(),
+      trip_id: tripId,
+      order_index: idx,
+      position: getMidpointPosition(prevPos, nextPos),
+      location_name: newLocation.trim(),
+      arrival_at: newArrivalDate ? `${newArrivalDate}T10:00:00.000Z` : null,
+      departure_at: safeDep ? `${safeDep}T10:00:00.000Z` : null,
+      duration_text: durationText || null,
+      notes: newNotes.trim() || null,
+      travel_mode_to_next: idx === stops.length ? null : 'car',
+    };
+
+    const copy = [...stops];
+    copy.splice(idx, 0, newStop);
+
+    setNewLocation('');
+    setNewNotes('');
+    setInsertAtIndex(null);
+    await persist(copy);
+  }
+
+  // Date bounds for Add Stop form (multi-city)
+  const isAddingDestinationStop = !isSingleCityTrip && stops.length === 1;
+  const addMinArrival = trip.start_date;
+  const addMaxArrival =
+    hasEndDate && !isAddingDestinationStop ? trip.end_date : undefined;
+  const addMaxDeparture =
+    hasEndDate && !isAddingDestinationStop
+      ? minYmd(trip.end_date, addDaysYmd(newArrivalDate, availableNightsLeft))
+      : undefined;
+
+  const newStopPreviewDuration = formatStayDuration(
+    newArrivalDate,
+    newDepartureDate < newArrivalDate ? newArrivalDate : newDepartureDate
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Route Summary Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-bold text-slate-900">
+              {isSingleCityTrip
+                ? `City Itinerary — ${trip.origin} (${stops.length} place${
+                    stops.length === 1 ? '' : 's'
+                  })`
+                : `Multi-Stop Route (${stops.length} stop${
+                    stops.length === 1 ? '' : 's'
+                  })`}
+            </h3>
+            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+              {isSingleCityTrip ? 'Single-City' : 'Multi-City'}
+            </span>
+          </div>
+          <p className="text-xs text-slate-500">
+            {stops.length > 0
+              ? stops.map((s) => s.location_name).join(' → ')
+              : isSingleCityTrip
+              ? `Add places, sights, or events to visit in ${trip.origin}`
+              : ''}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
+              <Calendar className="h-3 w-3 text-indigo-500" />
+              {hasEndDate
+                ? `${trip.start_date} → ${trip.end_date} (${totalTripNights} nights / ${totalTripNights + 1} days)`
+                : `Starts ${trip.start_date} • End date not set yet`}
+            </span>
+            {!isSingleCityTrip &&
+              (hasEndDate ? (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
+                    availableNightsLeft > 0
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {availableNightsLeft} night{availableNightsLeft === 1 ? '' : 's'} (
+                  {availableDaysLeft} day{availableDaysLeft === 1 ? '' : 's'}) possible
+                  left
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-700">
+                  {stops.length === 1
+                    ? 'Add 2nd stop to set Destination & trip dates'
+                    : 'Edit Destination stop dates to set trip end date'}
+                </span>
+              ))}
+          </div>
+        </div>
+
+        {!isClosed && (
+          <button
+            type="button"
+            onClick={() =>
+              openAddStopForm(
+                isSingleCityTrip
+                  ? stops.length
+                  : stops.length === 1
+                  ? 1
+                  : stops.length - 1
+              )
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+          >
+            <Plus className="h-4 w-4" />{' '}
+            {isSingleCityTrip
+              ? 'Add Place / Event'
+              : stops.length === 1
+              ? 'Add Destination Stop'
+              : 'Add Stop'}
+          </button>
+        )}
+      </div>
+
+      {/* Add / Insert Form */}
+      {insertAtIndex !== null && !isClosed && (
+        <form
+          onSubmit={handleAddStop}
+          className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-5 shadow-sm"
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-sm font-bold text-indigo-950">
+                {isSingleCityTrip
+                  ? `Add Place / Event in ${trip.origin}`
+                  : isAddingDestinationStop
+                  ? 'Add Destination Stop (Stop #2)'
+                  : `Insert Stop at Position #${insertAtIndex + 1}`}
+              </h4>
+              {!isSingleCityTrip && hasEndDate && !isAddingDestinationStop && (
+                <p className="text-xs text-indigo-700">
+                  Available duration left:{' '}
+                  <strong>
+                    {availableNightsLeft} night
+                    {availableNightsLeft === 1 ? '' : 's'} ({availableDaysLeft}{' '}
+                    day{availableDaysLeft === 1 ? '' : 's'})
+                  </strong>{' '}
+                  — calendar only allows dates within the remaining trip window.
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setInsertAtIndex(null)}
+              className="rounded-lg p-1 text-slate-500 hover:bg-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {isSingleCityTrip ? (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-indigo-950">
+                  Place / Event Name
+                </label>
+                <input
+                  required
+                  value={newLocation}
+                  onChange={(e) => setNewLocation(e.target.value)}
+                  placeholder="e.g., Baga Beach, Museum"
+                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-indigo-950">
+                  <Calendar className="h-3 w-3" /> Date
+                </label>
+                <input
+                  type="date"
+                  min={trip.start_date}
+                  max={hasEndDate ? trip.end_date : undefined}
+                  value={newArrivalDate}
+                  onChange={(e) => setNewArrivalDate(e.target.value)}
+                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-indigo-950">
+                  <Clock className="h-3 w-3" /> Time / Duration
+                </label>
+                <input
+                  value={newTimeSlot}
+                  onChange={(e) => setNewTimeSlot(e.target.value)}
+                  placeholder="e.g., 4:00 PM - 7:00 PM"
+                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-indigo-950">
+                  Notes
+                </label>
+                <input
+                  value={newNotes}
+                  onChange={(e) => setNewNotes(e.target.value)}
+                  placeholder="Tickets, meetup spot, etc."
+                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-indigo-950">
+                  Stop / City Name
+                </label>
+                <CityAutocomplete
+                  required
+                  value={newLocation}
+                  onChange={setNewLocation}
+                  placeholder="e.g., Ajmer, Paris, Tokyo"
+                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-indigo-950">
+                  <Calendar className="h-3 w-3" /> Arrival Date
+                </label>
+                <input
+                  type="date"
+                  required
+                  min={addMinArrival}
+                  max={addMaxArrival}
+                  value={newArrivalDate}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setNewArrivalDate(val);
+                    const nextMax =
+                      hasEndDate && !isAddingDestinationStop
+                        ? minYmd(
+                            trip.end_date,
+                            addDaysYmd(val, availableNightsLeft)
+                          )
+                        : undefined;
+                    if (newDepartureDate < val) {
+                      setNewDepartureDate(val);
+                    } else if (nextMax && newDepartureDate > nextMax) {
+                      setNewDepartureDate(nextMax);
+                    }
+                  }}
+                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-indigo-950">
+                  <Calendar className="h-3 w-3" /> Departure Date
+                </label>
+                <input
+                  type="date"
+                  required
+                  min={newArrivalDate}
+                  max={addMaxDeparture}
+                  value={newDepartureDate}
+                  onChange={(e) => setNewDepartureDate(e.target.value)}
+                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-indigo-950">
+                  Notes
+                </label>
+                <input
+                  value={newNotes}
+                  onChange={(e) => setNewNotes(e.target.value)}
+                  placeholder="Places, hotel, etc."
+                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            {!isSingleCityTrip ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-indigo-700 shadow-2xs">
+                <Clock className="h-3.5 w-3.5" />
+                Stay Duration: {newStopPreviewDuration || 'Select dates'}
+              </span>
+            ) : (
+              <span />
+            )}
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setInsertAtIndex(null)}
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+              >
+                {saving
+                  ? 'Saving...'
+                  : isSingleCityTrip
+                  ? 'Save Place / Event'
+                  : 'Save Stop'}
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* Stops / Places Timeline */}
+      {stops.length === 0 && isSingleCityTrip ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+          <MapPin className="mx-auto mb-2 h-8 w-8 text-slate-300" />
+          <p className="text-sm font-semibold text-slate-900">
+            No places or events added in {trip.origin} yet
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Click &quot;Add Place / Event&quot; above to build your city itinerary.
+          </p>
+        </div>
+      ) : (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleDndDragEnd}
+        >
+          <SortableContext
+            items={stops.map((s) => s.id)}
+            strategy={verticalListSortingStrategy}
+          >
+            <div className="space-y-2">
+              {!isClosed && stops.length > 1 && (
+                <p className="text-xs text-slate-400">
+                  Tip: Drag any card by its handle to reorder.
+                </p>
+              )}
+
+              {stops.map((stop, idx) => {
+                const isFirst = !isSingleCityTrip && idx === 0;
+                const isLast = !isSingleCityTrip && idx === stops.length - 1;
+                const isLastItem = idx === stops.length - 1;
+                const isEditing = editingId === stop.id;
+                const modeInfo =
+                  TRAVEL_MODES.find((m) => m.value === stop.travel_mode_to_next) ??
+                  TRAVEL_MODES[0];
+                const ModeIcon = modeInfo.icon;
+
+                const isEditingOpenDestination =
+                  isLast && stops.length > 1 && !hasEndDate;
+                const availableForThisEdit = availableNightsLeft + getStopNights(stop);
+                const editMinArrival = trip.start_date;
+                const editMaxArrival =
+                  hasEndDate && !isEditingOpenDestination ? trip.end_date : undefined;
+                const editMaxDeparture =
+                  hasEndDate && !isEditingOpenDestination && editArrivalDate
+                    ? minYmd(
+                        trip.end_date,
+                        addDaysYmd(editArrivalDate, availableForThisEdit)
+                      )
+                    : undefined;
+
+                const eventCount = stop.events?.length ?? 0;
+
+                return (
+                  <SortableStopCard
+                    key={stop.id}
+                    id={stop.id}
+                    disabled={isClosed || isEditing}
+                  >
+                    {(handleProps) => (
+                      <div>
+                        {/* Stop / Place Card */}
+                        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-200">
+                  {isEditing ? (
+                    isSingleCityTrip ? (
+                      <div className="space-y-3">
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <div>
+                            <label className="mb-1 block text-xs font-medium text-slate-500">
+                              Place / Event Name
+                            </label>
+                            <input
+                              value={editLocation}
+                              onChange={(e) => setEditLocation(e.target.value)}
+                              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-medium text-slate-500">
+                              Date
+                            </label>
+                            <input
+                              type="date"
+                              min={trip.start_date}
+                              max={hasEndDate ? trip.end_date : undefined}
+                              value={editArrivalDate}
+                              onChange={(e) => setEditArrivalDate(e.target.value)}
+                              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-medium text-slate-500">
+                              Time / Duration
+                            </label>
+                            <input
+                              value={editTimeSlot}
+                              onChange={(e) => setEditTimeSlot(e.target.value)}
+                              placeholder="e.g., 4:00 PM - 7:00 PM"
+                              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-slate-500">
+                            Notes
+                          </label>
+                          <input
+                            value={editNotes}
+                            onChange={(e) => setEditNotes(e.target.value)}
+                            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                          />
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600"
+                          >
+                            <X className="h-3.5 w-3.5" /> Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => saveEdit(stop.id, false, false)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white"
+                          >
+                            <Check className="h-3.5 w-3.5" /> Save
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-1 block text-xs font-medium text-slate-500">
+                              Location Name
+                            </label>
+                            <CityAutocomplete
+                              value={editLocation}
+                              onChange={setEditLocation}
+                              placeholder="City name"
+                              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-medium text-slate-500">
+                              {isFirst || (isLast && stops.length > 1)
+                                ? 'Role'
+                                : 'Calculated Stay Duration'}
+                            </label>
+                            <div className="flex h-[38px] items-center rounded-lg border border-slate-100 bg-slate-50 px-3 text-sm font-medium text-slate-700">
+                              {isFirst
+                                ? 'Origin (Trip Start)'
+                                : isLast && stops.length > 1
+                                ? 'Destination (Trip End)'
+                                : formatStayDuration(
+                                    editArrivalDate,
+                                    editDepartureDate < editArrivalDate
+                                      ? editArrivalDate
+                                      : editDepartureDate
+                                  )}
+                            </div>
+                          </div>
+                        </div>
+                        {isFirst ? (
+                          <div>
+                            <label className="mb-1 block text-xs font-medium text-slate-500">
+                              Trip Start
+                            </label>
+                            <input
+                              type="date"
+                              value={editArrivalDate}
+                              onChange={(e) => setEditArrivalDate(e.target.value)}
+                              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm sm:max-w-xs"
+                            />
+                          </div>
+                        ) : isLast && stops.length > 1 ? (
+                          <div>
+                            <label className="mb-1 block text-xs font-medium text-slate-500">
+                              Trip End
+                            </label>
+                            <input
+                              type="date"
+                              min={trip.start_date}
+                              value={editArrivalDate}
+                              onChange={(e) => setEditArrivalDate(e.target.value)}
+                              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm sm:max-w-xs"
+                            />
+                          </div>
+                        ) : (
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1 block text-xs font-medium text-slate-500">
+                                Arrival Date
+                              </label>
+                              <input
+                                type="date"
+                                min={editMinArrival}
+                                max={editMaxArrival}
+                                value={editArrivalDate}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setEditArrivalDate(val);
+                                  const nextMax =
+                                    hasEndDate && !isEditingOpenDestination
+                                      ? minYmd(
+                                          trip.end_date,
+                                          addDaysYmd(val, availableForThisEdit)
+                                        )
+                                      : undefined;
+                                  if (editDepartureDate < val) {
+                                    setEditDepartureDate(val);
+                                  } else if (nextMax && editDepartureDate > nextMax) {
+                                    setEditDepartureDate(nextMax);
+                                  }
+                                }}
+                                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-xs font-medium text-slate-500">
+                                Departure Date
+                              </label>
+                              <input
+                                type="date"
+                                min={editArrivalDate}
+                                max={editMaxDeparture}
+                                value={editDepartureDate}
+                                onChange={(e) => setEditDepartureDate(e.target.value)}
+                                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                              />
+                            </div>
+                          </div>
+                        )}
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-slate-500">
+                            Notes
+                          </label>
+                          <input
+                            value={editNotes}
+                            onChange={(e) => setEditNotes(e.target.value)}
+                            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                          />
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600"
+                          >
+                            <X className="h-3.5 w-3.5" /> Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => saveEdit(stop.id, isFirst, isLast)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white"
+                          >
+                            <Check className="h-3.5 w-3.5" /> Save
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  ) : (
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex items-start gap-2.5">
+                        {!isClosed && (
+                          <button
+                            type="button"
+                            {...handleProps}
+                            className="mt-1.5 cursor-grab touch-none text-slate-300 hover:text-slate-500 active:cursor-grabbing"
+                            title="Drag to reorder"
+                          >
+                            <GripVertical className="h-4 w-4" />
+                          </button>
+                        )}
+                        <div
+                          className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                            isFirst
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : isLast
+                              ? 'bg-rose-100 text-rose-700'
+                              : 'bg-indigo-100 text-indigo-700'
+                          }`}
+                        >
+                          {idx + 1}
+                        </div>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="text-base font-bold text-slate-900">
+                              {stop.location_name}
+                            </h4>
+                            {isFirst && (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
+                                Origin
+                              </span>
+                            )}
+                            {isLast && stops.length > 1 && (
+                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase text-rose-700">
+                                Destination
+                              </span>
+                            )}
+                            {stop.duration_text &&
+                              stop.duration_text !== 'Origin' &&
+                              stop.duration_text !== 'Destination' && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                                  <Clock className="h-3 w-3" /> {stop.duration_text}
+                                </span>
+                              )}
+                          </div>
+
+                          {isSingleCityTrip ? (
+                            stop.arrival_at && (
+                              <p className="mt-1 text-xs text-slate-500">
+                                Date: {stop.arrival_at.slice(0, 10)}
+                              </p>
+                            )
+                          ) : isFirst ? (
+                            <p className="mt-1 text-xs text-slate-500">
+                              Trip Start:{' '}
+                              {(
+                                stop.departure_at ||
+                                stop.arrival_at ||
+                                trip.start_date
+                              ).slice(0, 10)}
+                            </p>
+                          ) : isLast && stops.length > 1 ? (
+                            (stop.arrival_at || stop.departure_at || trip.end_date) && (
+                              <p className="mt-1 text-xs text-slate-500">
+                                Trip End:{' '}
+                                {(
+                                  stop.arrival_at ||
+                                  stop.departure_at ||
+                                  trip.end_date
+                                ).slice(0, 10)}
+                              </p>
+                            )
+                          ) : (
+                            (stop.arrival_at || stop.departure_at) && (
+                              <p className="mt-1 text-xs text-slate-500">
+                                {stop.arrival_at &&
+                                  `Arrival: ${stop.arrival_at.slice(0, 10)}`}
+                                {stop.arrival_at && stop.departure_at && ' • '}
+                                {stop.departure_at &&
+                                  `Departure: ${stop.departure_at.slice(0, 10)}`}
+                              </p>
+                            )
+                          )}
+
+                          {stop.notes && (
+                            <p className="mt-1.5 text-xs text-slate-600">
+                              {stop.notes}
+                            </p>
+                          )}
+
+                          {!isSingleCityTrip && eventCount > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {stop.events?.slice(0, 3).map((ev) => (
+                                <span
+                                  key={ev.id}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700"
+                                >
+                                  <Sparkles className="h-2.5 w-2.5" />
+                                  {ev.title}
+                                </span>
+                              ))}
+                              {eventCount > 3 && (
+                                <span className="text-[11px] font-medium text-slate-400">
+                                  +{eventCount - 3} more
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1">
+                        {!isSingleCityTrip && (
+                          <button
+                            type="button"
+                            onClick={() => setFocusedStopId(stop.id)}
+                            className="mr-1 inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                            Plan Events{eventCount > 0 ? ` (${eventCount})` : ''}
+                          </button>
+                        )}
+                        {!isClosed && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleMove(idx, -1)}
+                              disabled={idx === 0 || saving}
+                              title="Move up"
+                              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                            >
+                              <ArrowUp className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMove(idx, 1)}
+                              disabled={isLastItem || saving}
+                              title="Move down"
+                              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                            >
+                              <ArrowDown className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => startEdit(stop, isFirst, isLast)}
+                              title="Edit"
+                              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(stop.id)}
+                              disabled={
+                                (!isSingleCityTrip && stops.length <= 2) || saving
+                              }
+                              title="Remove"
+                              className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 disabled:opacity-30"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Connector & Travel Mode Selector between consecutive stops/places */}
+                {!isLastItem && (
+                  <div className="ml-7 flex flex-wrap items-center justify-between gap-2 border-l-2 border-dashed border-indigo-200 py-2.5 pl-5">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                        <ModeIcon className="h-4 w-4" />
+                      </div>
+                      <select
+                        disabled={isClosed || saving}
+                        value={stop.travel_mode_to_next ?? 'car'}
+                        onChange={(e) =>
+                          handleModeChange(stop.id, e.target.value as TravelMode)
+                        }
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none disabled:opacity-60"
+                      >
+                        {TRAVEL_MODES.map((m) => (
+                          <option key={m.value} value={m.value}>
+                            Travel by {m.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {!isClosed && (
+                      <button
+                        type="button"
+                        onClick={() => openAddStopForm(idx + 1)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-dashed border-indigo-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50"
+                      >
+                        <MapPin className="h-3 w-3" />{' '}
+                        {isSingleCityTrip
+                          ? '+ Insert place here'
+                          : '+ Insert stop here'}
+                      </button>
+                    )}
+                    </div>
+                  )}
+                </div>
+                    )}
+                  </SortableStopCard>
+                );
+              })}
+            </div>
+          </SortableContext>
+        </DndContext>
+      )}
+
+      {!isSingleCityTrip && stops.length > 0 && <RouteMap stops={stops} />}
+    </div>
+  );
+}

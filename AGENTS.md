@@ -15,3 +15,24 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+
+# TripSplit rules
+
+The source of truth is `docs/SPEC.md`. Read it before planning any work.
+Reference requirement IDs (`G-*`, `R-*`, `E-*`, `C-*`) in plans, tests and commits.
+
+## Stack
+Next.js (App Router) + TypeScript + Tailwind + shadcn/ui, Supabase
+(Postgres, Realtime, anonymous auth), Recharts, dnd-kit, Leaflet, Vitest, Vercel.
+
+## Hard rules
+- Money is always integer paise. Never floats.
+- All split/balance/settlement logic lives in `src/lib/settlement.ts` (currently `lib/settlement.ts` in this repo) as pure functions with Vitest tests. No DB or UI imports there.
+- Never use an LLM to calculate money.
+- Never hardcode or commit keys. Keep `.env.example` updated.
+- Stops use a fractional `position`; insertion uses the midpoint.
+- One row per expense and per split.
+- Mobile first. Every screen needs loading, empty, and error states.
+- Run `npm run build` and `npm test` before saying a task is done.
+- Do not modify `src/lib/settlement.ts` / `lib/settlement.ts` without asking the user first.
