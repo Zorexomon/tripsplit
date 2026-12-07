@@ -384,7 +384,13 @@ function AuthenticatedHome({ session }: { session: AuthSession }) {
       });
       router.push(`/trip/${trip.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create trip.');
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err
+          ? String((err as { message: unknown }).message)
+          : 'Failed to create trip.';
+      setError(msg);
       setLoading(null);
     }
   }
@@ -398,7 +404,13 @@ function AuthenticatedHome({ session }: { session: AuthSession }) {
       const { trip } = await joinTripByCode(joinCode, joinName, joinedAtIso);
       router.push(`/trip/${trip.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to join trip.');
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err
+          ? String((err as { message: unknown }).message)
+          : 'Failed to join trip.';
+      setError(msg);
       setLoading(null);
     }
   }

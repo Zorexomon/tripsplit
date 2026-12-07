@@ -234,6 +234,7 @@ export async function createTrip(input: {
       {
         trip_id: trip.id,
         order_index: 0,
+        position: 1000,
         location_name: input.origin.trim(),
         arrival_at: null,
         departure_at: `${input.start_date}T09:00:00.000Z`,
