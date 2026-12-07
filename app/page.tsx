@@ -36,7 +36,7 @@ import {
 } from '@/lib/trip-store';
 import { formatCurrency } from '@/lib/settlement';
 import type { FullTripData } from '@/lib/demo-data';
-import type { TripMode } from '@/lib/types';
+import type { TripMode, TripVisibility } from '@/lib/types';
 import CityAutocomplete from '@/components/CityAutocomplete';
 
 function LoginPitchView({
@@ -307,6 +307,7 @@ function AuthenticatedHome({ session }: { session: AuthSession }) {
 
   // Create Trip state
   const [tripMode, setTripMode] = useState<TripMode>('multi_city');
+  const [visibility, setVisibility] = useState<TripVisibility>('private');
   const [tripName, setTripName] = useState('');
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
@@ -343,7 +344,9 @@ function AuthenticatedHome({ session }: { session: AuthSession }) {
         end_date: endDate,
         base_currency: currency,
         creator_name: creatorName.trim(),
+        creator_email: session.email,
         trip_mode: tripMode,
+        visibility,
       });
       router.push(`/trip/${trip.id}`);
     } catch (err) {
@@ -364,7 +367,12 @@ function AuthenticatedHome({ session }: { session: AuthSession }) {
     setLoading('join');
     try {
       const joinedAtIso = joinDate ? `${joinDate}T10:00:00.000Z` : undefined;
-      const { trip } = await joinTripByCode(joinCode, joinName, joinedAtIso);
+      const { trip } = await joinTripByCode(
+        joinCode,
+        joinName,
+        joinedAtIso,
+        session.email
+      );
       router.push(`/trip/${trip.id}`);
     } catch (err) {
       const msg =
@@ -665,6 +673,37 @@ function AuthenticatedHome({ session }: { session: AuthSession }) {
                   placeholder="Aman"
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
                 />
+              </div>
+            </div>
+
+            {/* Trip Visibility Toggle */}
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                Trip Visibility
+              </label>
+              <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => setVisibility('private')}
+                  className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                    visibility === 'private'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Private (Invite Only)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisibility('public')}
+                  className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                    visibility === 'public'
+                      ? 'bg-white text-indigo-600 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Public (Show in Socials)
+                </button>
               </div>
             </div>
 

@@ -1,5 +1,7 @@
 export type TripStatus = 'active' | 'closed';
 export type TripMode = 'multi_city' | 'single_city';
+export type TripVisibility = 'private' | 'public';
+export type JoinRequestStatus = 'pending' | 'approved' | 'declined';
 export type MemberRole = 'admin' | 'member';
 export type TravelMode = 'car' | 'bus' | 'train' | 'flight' | 'bike' | 'walk';
 export type ExpenseCategory =
@@ -22,6 +24,16 @@ export interface Trip {
   join_code: string;
   status: TripStatus;
   trip_mode?: TripMode;
+  visibility?: TripVisibility;
+  created_at: string;
+}
+
+export interface JoinRequest {
+  id: string;
+  trip_id: string;
+  requester_name: string;
+  requester_email: string;
+  status: JoinRequestStatus;
   created_at: string;
 }
 
@@ -37,6 +49,7 @@ export interface TripMember {
   id: string;
   trip_id: string;
   display_name: string;
+  user_email?: string | null;
   role: MemberRole;
   joined_at: string;
   left_at: string | null;

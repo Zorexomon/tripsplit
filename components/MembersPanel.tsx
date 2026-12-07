@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Copy,
   Check,
@@ -9,13 +9,25 @@ import {
   UserMinus,
   RotateCcw,
   Users,
+  Globe,
+  Lock,
+  X,
 } from 'lucide-react';
 import {
   addMemberManually,
+  fetchJoinRequests,
   markMemberLeft,
+  respondToJoinRequest,
   updateMemberRole,
+  updateTripVisibility,
 } from '@/lib/trip-store';
-import type { MemberRole, Trip, TripMember } from '@/lib/types';
+import type {
+  JoinRequest,
+  MemberRole,
+  Trip,
+  TripMember,
+  TripVisibility,
+} from '@/lib/types';
 
 interface MembersPanelProps {
   trip: Trip;
@@ -36,8 +48,42 @@ export default function MembersPanel({
   const [newRole, setNewRole] = useState<MemberRole>('member');
   const [newJoinedAt, setNewJoinedAt] = useState(trip.start_date);
   const [adding, setAdding] = useState(false);
+  const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
+  const [togglingVisibility, setTogglingVisibility] = useState(false);
 
   const isAdmin = currentMember?.role === 'admin';
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    let cancelled = false;
+    fetchJoinRequests(trip.id).then((reqs) => {
+      if (!cancelled) setJoinRequests(reqs);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [trip.id, isAdmin, members.length]);
+
+  async function handleVisibilityToggle() {
+    setTogglingVisibility(true);
+    try {
+      const next: TripVisibility =
+        trip.visibility === 'public' ? 'private' : 'public';
+      await updateTripVisibility(trip.id, next);
+      onRefresh();
+    } finally {
+      setTogglingVisibility(false);
+    }
+  }
+
+  async function handleJoinRequestAction(
+    req: JoinRequest,
+    action: 'approved' | 'declined'
+  ) {
+    await respondToJoinRequest(req, action);
+    setJoinRequests((prev) => prev.filter((r) => r.id !== req.id));
+    onRefresh();
+  }
 
   function copyCode() {
     navigator.clipboard.writeText(trip.join_code);
@@ -117,8 +163,71 @@ export default function MembersPanel({
             {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
             {copiedLink ? 'Invite Link Copied!' : 'Copy Invite Link'}
           </button>
+
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={handleVisibilityToggle}
+              disabled={togglingVisibility}
+              className={`ml-auto inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+                trip.visibility === 'public'
+                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {trip.visibility === 'public' ? (
+                <>
+                  <Globe className="h-3.5 w-3.5" /> Public in Socials
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3.5 w-3.5" /> Private Trip
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Pending Join Requests (Admin Only) */}
+      {isAdmin && joinRequests.length > 0 && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5 shadow-sm">
+          <h3 className="mb-3 text-sm font-bold text-slate-900">
+            Pending Join Requests ({joinRequests.length})
+          </h3>
+          <div className="space-y-2">
+            {joinRequests.map((req) => (
+              <div
+                key={req.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white px-4 py-3"
+              >
+                <div>
+                  <p className="text-sm font-bold text-slate-900">
+                    {req.requester_name}
+                  </p>
+                  <p className="text-xs text-slate-500">{req.requester_email}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleJoinRequestAction(req, 'approved')}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                  >
+                    <Check className="h-3.5 w-3.5" /> Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleJoinRequestAction(req, 'declined')}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    <X className="h-3.5 w-3.5" /> Decline
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Member List */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

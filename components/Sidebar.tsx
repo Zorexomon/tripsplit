@@ -8,6 +8,7 @@ import {
   Home,
   Briefcase,
   Handshake,
+  Globe,
   User,
   Map,
   Receipt,
@@ -88,6 +89,7 @@ export default function Sidebar() {
     : [
         { href: '/', label: 'Home', icon: Home },
         { href: '/trips', label: 'My Trips', icon: Briefcase },
+        { href: '/socials', label: 'Socials', icon: Globe },
         { href: '/settlements', label: 'Settlements', icon: Handshake },
         { href: '/profile', label: 'Profile', icon: User },
       ];

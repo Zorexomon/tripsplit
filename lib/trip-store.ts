@@ -3,12 +3,15 @@ import { getSupabaseClient, isSupabaseConfigured } from './supabase';
 import type {
   Expense,
   ExpenseCategory,
+  JoinRequest,
+  JoinRequestStatus,
   MemberRole,
   RouteStop,
   SplitType,
   Trip,
   TripMember,
   TripMode,
+  TripVisibility,
 } from './types';
 
 const LOCAL_STORAGE_KEY = 'tripsplit_local_trips_v1';
@@ -114,10 +117,13 @@ export async function createTrip(input: {
   end_date: string;
   base_currency: string;
   creator_name: string;
+  creator_email?: string;
   trip_mode?: TripMode;
+  visibility?: TripVisibility;
 }): Promise<{ trip: Trip; member: TripMember }> {
   const join_code = generateJoinCode();
   const tripMode: TripMode = input.trip_mode ?? 'multi_city';
+  const visibility: TripVisibility = input.visibility ?? 'private';
   const isSingleCity = tripMode === 'single_city';
 
   if (!isSupabaseConfigured) {
@@ -142,6 +148,7 @@ export async function createTrip(input: {
       join_code,
       status: 'active',
       trip_mode: tripMode,
+      visibility,
       created_at: now,
     };
 
@@ -149,6 +156,7 @@ export async function createTrip(input: {
       id: memberId,
       trip_id: tripId,
       display_name: input.creator_name,
+      user_email: input.creator_email?.trim().toLowerCase() || null,
       role: 'admin',
       joined_at: now,
       left_at: null,
@@ -211,6 +219,7 @@ export async function createTrip(input: {
       join_code,
       status: 'active',
       trip_mode: tripMode,
+      visibility,
     })
     .select()
     .single();
@@ -221,6 +230,7 @@ export async function createTrip(input: {
     .insert({
       trip_id: trip.id,
       display_name: input.creator_name,
+      user_email: input.creator_email?.trim().toLowerCase() || null,
       role: 'admin',
       joined_at: new Date().toISOString(),
       is_active: true,
@@ -268,9 +278,11 @@ export async function createTrip(input: {
 export async function joinTripByCode(
   joinCode: string,
   displayName: string,
-  joinedAt?: string
+  joinedAt?: string,
+  userEmail?: string
 ): Promise<{ trip: Trip; member: TripMember }> {
   const code = joinCode.trim().toUpperCase();
+  const cleanEmail = userEmail?.trim().toLowerCase() || null;
 
   if (!isSupabaseConfigured) {
     const store = readLocalStore();
@@ -280,7 +292,9 @@ export async function joinTripByCode(
     if (!found) throw new Error(`No trip found with code "${code}".`);
 
     const existing = found.members.find(
-      (m) => m.display_name.toLowerCase() === displayName.trim().toLowerCase()
+      (m) =>
+        (cleanEmail && m.user_email?.toLowerCase() === cleanEmail) ||
+        m.display_name.toLowerCase() === displayName.trim().toLowerCase()
     );
     if (existing) {
       setStoredMemberId(found.trip.id, existing.id);
@@ -291,6 +305,7 @@ export async function joinTripByCode(
       id: crypto.randomUUID(),
       trip_id: found.trip.id,
       display_name: displayName.trim(),
+      user_email: cleanEmail,
       role: 'member',
       joined_at: joinedAt || new Date().toISOString(),
       left_at: null,
@@ -327,6 +342,7 @@ export async function joinTripByCode(
     .insert({
       trip_id: trip.id,
       display_name: displayName.trim(),
+      user_email: cleanEmail,
       role: 'member',
       joined_at: joinedAt || new Date().toISOString(),
       is_active: true,
@@ -852,9 +868,386 @@ export function subscribeToTrip(tripId: string, onChange: () => void): () => voi
       { event: '*', schema: 'public', table: 'expense_splits' },
       onChange
     )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'join_requests', filter: `trip_id=eq.${tripId}` },
+      onChange
+    )
     .subscribe();
 
   return () => {
     supabase.removeChannel(channel);
   };
+}
+
+const JOIN_REQUESTS_LOCAL_KEY = 'tripsplit_join_requests_v1';
+
+function readLocalJoinRequests(): JoinRequest[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(JOIN_REQUESTS_LOCAL_KEY);
+    return raw ? (JSON.parse(raw) as JoinRequest[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalJoinRequests(requests: JoinRequest[]) {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(JOIN_REQUESTS_LOCAL_KEY, JSON.stringify(requests));
+}
+
+export async function updateTripVisibility(
+  tripId: string,
+  visibility: TripVisibility
+) {
+  if (isDemoTrip(tripId)) {
+    const demoStore = readDemoStore();
+    if (demoStore[tripId]) {
+      demoStore[tripId].trip.visibility = visibility;
+      writeDemoStore(demoStore, tripId);
+    }
+    return;
+  }
+  if (isGuestSession()) return;
+  if (!isSupabaseConfigured) {
+    const store = readLocalStore();
+    if (store[tripId]) {
+      store[tripId].trip.visibility = visibility;
+      writeLocalStore(store, tripId);
+    }
+    return;
+  }
+  const supabase = getSupabaseClient();
+  const { error } = await supabase
+    .from('trips')
+    .update({ visibility })
+    .eq('id', tripId);
+  if (error) throw error;
+}
+
+export interface PublicTripSummary {
+  trip: Trip;
+  memberCount: number;
+  stopNames: string[];
+  isAlreadyMember: boolean;
+}
+
+export async function listPublicTripsBatch(
+  offset: number,
+  limit = 6,
+  currentUserEmail?: string
+): Promise<{ items: PublicTripSummary[]; hasMore: boolean }> {
+  const emailLower = currentUserEmail?.trim().toLowerCase() || null;
+
+  if (!isSupabaseConfigured) {
+    const store = readLocalStore();
+    const allPublic = Object.values(store)
+      .filter((d) => !isLegacyDemoTrip(d) && d.trip.visibility === 'public')
+      .sort((a, b) => b.trip.created_at.localeCompare(a.trip.created_at));
+
+    const slice = allPublic.slice(offset, offset + limit);
+    return {
+      items: slice.map((d) => ({
+        trip: d.trip,
+        memberCount: d.members.length,
+        stopNames: [...d.stops]
+          .sort((a, b) => (a.position ?? a.order_index) - (b.position ?? b.order_index))
+          .map((s) => s.location_name),
+        isAlreadyMember: emailLower
+          ? d.members.some((m) => m.user_email?.toLowerCase() === emailLower)
+          : false,
+      })),
+      hasMore: offset + limit < allPublic.length,
+    };
+  }
+
+  const supabase = getSupabaseClient();
+  // Fetch limit + 1 rows to know whether more batches exist
+  const { data: trips, error } = await supabase
+    .from('trips')
+    .select('*')
+    .eq('visibility', 'public')
+    .order('created_at', { ascending: false })
+    .range(offset, offset + limit);
+
+  if (error || !trips) return { items: [], hasMore: false };
+
+  const hasMore = trips.length > limit;
+  const pageTrips = (trips as Trip[]).slice(0, limit);
+  if (pageTrips.length === 0) return { items: [], hasMore: false };
+
+  const tripIds = pageTrips.map((t) => t.id);
+  const [membersRes, stopsRes] = await Promise.all([
+    supabase
+      .from('trip_members')
+      .select('trip_id, user_email')
+      .in('trip_id', tripIds),
+    supabase
+      .from('route_stops')
+      .select('trip_id, location_name, order_index, position')
+      .in('trip_id', tripIds),
+  ]);
+
+  const membersData = (membersRes.data ?? []) as Array<{
+    trip_id: string;
+    user_email?: string | null;
+  }>;
+  const stopsData = (stopsRes.data ?? []) as Array<{
+    trip_id: string;
+    location_name: string;
+    order_index: number;
+    position?: number;
+  }>;
+
+  const items: PublicTripSummary[] = pageTrips.map((trip) => {
+    const tMembers = membersData.filter((m) => m.trip_id === trip.id);
+    const tStops = stopsData
+      .filter((s) => s.trip_id === trip.id)
+      .sort((a, b) => (a.position ?? a.order_index) - (b.position ?? b.order_index));
+
+    return {
+      trip,
+      memberCount: tMembers.length,
+      stopNames: tStops.map((s) => s.location_name),
+      isAlreadyMember: emailLower
+        ? tMembers.some((m) => m.user_email?.toLowerCase() === emailLower)
+        : false,
+    };
+  });
+
+  return { items, hasMore };
+}
+
+export interface TravelFriend {
+  key: string;
+  displayName: string;
+  email: string | null;
+  sharedTrips: Array<{ id: string; name: string; status: Trip['status']; joinCode: string }>;
+}
+
+export async function listTravelFriends(
+  currentEmail?: string,
+  currentDisplayName?: string
+): Promise<TravelFriend[]> {
+  const allTrips = await listTrips();
+  const meEmail = currentEmail?.trim().toLowerCase() || null;
+  const meName = currentDisplayName?.trim().toLowerCase() || null;
+
+  const friendMap = new Map<string, TravelFriend>();
+
+  for (const { trip, members } of allTrips) {
+    // Only consider trips the user is part of (when email is known)
+    const userInTrip = meEmail
+      ? members.some(
+          (m) =>
+            m.user_email?.toLowerCase() === meEmail ||
+            (meName && m.display_name.toLowerCase() === meName)
+        )
+      : true;
+    if (!userInTrip) continue;
+
+    for (const m of members) {
+      const mEmail = m.user_email?.trim().toLowerCase() || null;
+      const mName = m.display_name.trim();
+      const isSelf =
+        (meEmail && mEmail === meEmail) ||
+        (!mEmail && meName && mName.toLowerCase() === meName);
+      if (isSelf) continue;
+
+      const key = mEmail || `name:${mName.toLowerCase()}`;
+      const existing = friendMap.get(key);
+      const tripRef = {
+        id: trip.id,
+        name: trip.name,
+        status: trip.status,
+        joinCode: trip.join_code,
+      };
+      if (existing) {
+        if (!existing.sharedTrips.some((t) => t.id === trip.id)) {
+          existing.sharedTrips.push(tripRef);
+        }
+      } else {
+        friendMap.set(key, {
+          key,
+          displayName: mName,
+          email: mEmail,
+          sharedTrips: [tripRef],
+        });
+      }
+    }
+  }
+
+  return Array.from(friendMap.values()).sort(
+    (a, b) => b.sharedTrips.length - a.sharedTrips.length
+  );
+}
+
+export async function requestToJoinTrip(
+  tripId: string,
+  requesterName: string,
+  requesterEmail: string
+): Promise<JoinRequest> {
+  const cleanEmail = requesterEmail.trim().toLowerCase();
+  const cleanName = requesterName.trim();
+
+  if (!isSupabaseConfigured) {
+    const all = readLocalJoinRequests();
+    const existing = all.find(
+      (r) =>
+        r.trip_id === tripId &&
+        r.requester_email.toLowerCase() === cleanEmail &&
+        r.status === 'pending'
+    );
+    if (existing) return existing;
+
+    const req: JoinRequest = {
+      id: crypto.randomUUID(),
+      trip_id: tripId,
+      requester_name: cleanName,
+      requester_email: cleanEmail,
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    };
+    all.push(req);
+    writeLocalJoinRequests(all);
+    return req;
+  }
+
+  const supabase = getSupabaseClient();
+  const { data: existing } = await supabase
+    .from('join_requests')
+    .select('*')
+    .eq('trip_id', tripId)
+    .ilike('requester_email', cleanEmail)
+    .eq('status', 'pending')
+    .maybeSingle();
+
+  if (existing) return existing as JoinRequest;
+
+  const { data, error } = await supabase
+    .from('join_requests')
+    .insert({
+      trip_id: tripId,
+      requester_name: cleanName,
+      requester_email: cleanEmail,
+      status: 'pending',
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return data as JoinRequest;
+}
+
+export async function fetchJoinRequests(tripId: string): Promise<JoinRequest[]> {
+  if (isDemoTrip(tripId)) return [];
+  if (!isSupabaseConfigured) {
+    return readLocalJoinRequests().filter(
+      (r) => r.trip_id === tripId && r.status === 'pending'
+    );
+  }
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('join_requests')
+    .select('*')
+    .eq('trip_id', tripId)
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true });
+  if (error || !data) return [];
+  return data as JoinRequest[];
+}
+
+export async function listMyJoinRequestTripIds(
+  requesterEmail: string
+): Promise<Record<string, JoinRequestStatus>> {
+  const cleanEmail = requesterEmail.trim().toLowerCase();
+  if (!cleanEmail) return {};
+
+  if (!isSupabaseConfigured) {
+    const map: Record<string, JoinRequestStatus> = {};
+    for (const r of readLocalJoinRequests()) {
+      if (r.requester_email.toLowerCase() === cleanEmail) {
+        map[r.trip_id] = r.status;
+      }
+    }
+    return map;
+  }
+
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('join_requests')
+    .select('trip_id, status')
+    .ilike('requester_email', cleanEmail);
+  if (error || !data) return {};
+
+  const map: Record<string, JoinRequestStatus> = {};
+  for (const row of data as Array<{ trip_id: string; status: JoinRequestStatus }>) {
+    map[row.trip_id] = row.status;
+  }
+  return map;
+}
+
+export async function respondToJoinRequest(
+  request: JoinRequest,
+  action: 'approved' | 'declined'
+) {
+  if (!isSupabaseConfigured) {
+    const all = readLocalJoinRequests().map((r) =>
+      r.id === request.id ? { ...r, status: action } : r
+    );
+    writeLocalJoinRequests(all);
+
+    if (action === 'approved') {
+      const store = readLocalStore();
+      const tripData = store[request.trip_id];
+      if (tripData) {
+        const exists = tripData.members.some(
+          (m) =>
+            m.user_email?.toLowerCase() === request.requester_email.toLowerCase()
+        );
+        if (!exists) {
+          tripData.members.push({
+            id: crypto.randomUUID(),
+            trip_id: request.trip_id,
+            display_name: request.requester_name,
+            user_email: request.requester_email.toLowerCase(),
+            role: 'member',
+            joined_at: new Date().toISOString(),
+            left_at: null,
+            is_active: true,
+          });
+          writeLocalStore(store, request.trip_id);
+        }
+      }
+    }
+    return;
+  }
+
+  const supabase = getSupabaseClient();
+  const { error: updErr } = await supabase
+    .from('join_requests')
+    .update({ status: action })
+    .eq('id', request.id);
+  if (updErr) throw updErr;
+
+  if (action === 'approved') {
+    const { data: existing } = await supabase
+      .from('trip_members')
+      .select('id')
+      .eq('trip_id', request.trip_id)
+      .ilike('user_email', request.requester_email)
+      .maybeSingle();
+
+    if (!existing) {
+      const { error: insErr } = await supabase.from('trip_members').insert({
+        trip_id: request.trip_id,
+        display_name: request.requester_name,
+        user_email: request.requester_email.toLowerCase(),
+        role: 'member',
+        joined_at: new Date().toISOString(),
+        is_active: true,
+      });
+      if (insErr) throw insErr;
+    }
+  }
 }
