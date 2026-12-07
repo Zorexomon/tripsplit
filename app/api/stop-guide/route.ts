@@ -144,57 +144,61 @@ Return ONLY valid JSON with this exact shape:
   "travelTip": "1 short practical transit/timing tip"
 }`;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(
-        apiKey
-      )}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: excludeList.length > 0 ? 0.85 : 0.5,
-          },
-        }),
+    const models = [
+      'gemini-flash-latest',
+      'gemini-flash-lite-latest',
+      'gemini-2.0-flash',
+    ];
+
+    for (const model of models) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+            apiKey
+          )}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: {
+                responseMimeType: 'application/json',
+                temperature: excludeList.length > 0 ? 0.85 : 0.5,
+              },
+            }),
+          }
+        );
+
+        if (!res.ok) continue;
+
+        const data = (await res.json()) as {
+          candidates?: Array<{
+            content?: { parts?: Array<{ text?: string }> };
+          }>;
+        };
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) continue;
+
+        const cleanedText = text
+          .replace(/^```(?:json)?\s*/i, '')
+          .replace(/\s*```$/, '')
+          .trim();
+        const parsed = JSON.parse(cleanedText) as Partial<StopGuideResult>;
+        if (
+          Array.isArray(parsed.places) &&
+          Array.isArray(parsed.foods) &&
+          typeof parsed.travelTip === 'string'
+        ) {
+          return NextResponse.json({
+            source: 'ai',
+            places: parsed.places.slice(0, 4),
+            foods: parsed.foods.slice(0, 4),
+            travelTip: parsed.travelTip,
+          } satisfies StopGuideResult);
+        }
+      } catch {
+        // Try next model
       }
-    );
-
-    if (!res.ok) {
-      return NextResponse.json(
-        getCuratedGuide(city, body.duration, body.travelMode)
-      );
-    }
-
-    const data = (await res.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) {
-      return NextResponse.json(
-        getCuratedGuide(city, body.duration, body.travelMode)
-      );
-    }
-
-    const cleanedText = text
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/, '')
-      .trim();
-    const parsed = JSON.parse(cleanedText) as Partial<StopGuideResult>;
-    if (
-      Array.isArray(parsed.places) &&
-      Array.isArray(parsed.foods) &&
-      typeof parsed.travelTip === 'string'
-    ) {
-      return NextResponse.json({
-        source: 'ai',
-        places: parsed.places.slice(0, 4),
-        foods: parsed.foods.slice(0, 4),
-        travelTip: parsed.travelTip,
-      } satisfies StopGuideResult);
     }
 
     return NextResponse.json(
