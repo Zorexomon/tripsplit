@@ -12,7 +12,6 @@ import {
   Calendar,
   Wallet,
   CheckCircle2,
-  Database,
   Shield,
   Lock,
   Mail,
@@ -23,7 +22,6 @@ import {
   BarChart3,
 } from 'lucide-react';
 import {
-  ADMIN_CREDENTIALS,
   AUTH_CHANGE_EVENT,
   loginWithCredentials,
   registerAccount,
@@ -37,7 +35,6 @@ import {
   seedDemoTrip,
 } from '@/lib/trip-store';
 import { formatCurrency } from '@/lib/settlement';
-import { isSupabaseConfigured } from '@/lib/supabase';
 import type { FullTripData } from '@/lib/demo-data';
 import type { TripMode } from '@/lib/types';
 import CityAutocomplete from '@/components/CityAutocomplete';
@@ -75,15 +72,6 @@ function LoginPitchView({
     }
   }
 
-  function handleQuickAdmin() {
-    setError(null);
-    const session = loginWithCredentials(
-      ADMIN_CREDENTIALS.email,
-      ADMIN_CREDENTIALS.password
-    );
-    onLoggedIn(session);
-  }
-
   async function handleDemoWithoutLogin() {
     setError(null);
     setDemoLoading(true);
@@ -107,10 +95,6 @@ function LoginPitchView({
               <Compass className="h-5 w-5" />
             </div>
             <span className="text-xl font-bold tracking-tight">TripSplit</span>
-          </div>
-          <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-300">
-            <Database className="h-3.5 w-3.5 text-emerald-400" />
-            {isSupabaseConfigured ? 'Supabase Realtime' : 'Local Sync Mode'}
           </div>
         </div>
       </header>
@@ -302,27 +286,6 @@ function LoginPitchView({
                   {mode === 'login' ? 'Sign In' : 'Create Account & Continue'}
                 </button>
               </form>
-
-              {/* Admin Account Box */}
-              <div className="mt-5 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
-                    <Shield className="h-3.5 w-3.5" />
-                    Admin Account
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleQuickAdmin}
-                    className="rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-slate-950 transition hover:bg-amber-300"
-                  >
-                    1-Click Admin Login
-                  </button>
-                </div>
-                <p className="mt-1.5 font-mono text-[11px] text-amber-100/90">
-                  Email: {ADMIN_CREDENTIALS.email} &nbsp;|&nbsp; Pass:{' '}
-                  {ADMIN_CREDENTIALS.password}
-                </p>
-              </div>
             </div>
           </div>
         </div>

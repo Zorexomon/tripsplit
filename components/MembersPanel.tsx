@@ -21,7 +21,6 @@ interface MembersPanelProps {
   trip: Trip;
   members: TripMember[];
   currentMember: TripMember | null;
-  onSwitchMember: (memberId: string) => void;
   onRefresh: () => void;
 }
 
@@ -29,7 +28,6 @@ export default function MembersPanel({
   trip,
   members,
   currentMember,
-  onSwitchMember,
   onRefresh,
 }: MembersPanelProps) {
   const [copiedCode, setCopiedCode] = useState(false);
@@ -95,54 +93,30 @@ export default function MembersPanel({
 
   return (
     <div className="space-y-6">
-      {/* Invite & Active Identity Bar */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="mb-1 text-sm font-bold text-slate-900">Invite Group Members</h3>
-          <p className="mb-3 text-xs text-slate-500">
-            Share this code or invite link so friends can join from their own device.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-bold tracking-widest text-indigo-700">
-              {trip.join_code}
-              <button
-                onClick={copyCode}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
-                title="Copy join code"
-              >
-                {copiedCode ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
-              </button>
-            </div>
+      {/* Invite Bar */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 className="mb-1 text-sm font-bold text-slate-900">Invite Group Members</h3>
+        <p className="mb-3 text-xs text-slate-500">
+          Share this code or invite link so friends can join from their own device.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-bold tracking-widest text-indigo-700">
+            {trip.join_code}
             <button
-              onClick={copyInviteLink}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+              onClick={copyCode}
+              className="rounded-md p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+              title="Copy join code"
             >
-              {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-              {copiedLink ? 'Invite Link Copied!' : 'Copy Invite Link'}
+              {copiedCode ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
             </button>
           </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="mb-1 text-sm font-bold text-slate-900">Active View / Role Switcher</h3>
-          <p className="mb-3 text-xs text-slate-500">
-            Viewing as{' '}
-            <span className="font-semibold text-indigo-600">
-              {currentMember?.display_name ?? 'Guest'}
-            </span>{' '}
-            ({currentMember?.role ?? 'member'}). Switch user to test permissions:
-          </p>
-          <select
-            value={currentMember?.id ?? ''}
-            onChange={(e) => onSwitchMember(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 focus:border-indigo-500 focus:outline-none"
+          <button
+            onClick={copyInviteLink}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
           >
-            {members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.display_name} ({m.role.toUpperCase()})
-              </option>
-            ))}
-          </select>
+            {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+            {copiedLink ? 'Invite Link Copied!' : 'Copy Invite Link'}
+          </button>
         </div>
       </div>
 

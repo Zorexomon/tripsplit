@@ -104,11 +104,6 @@ function TripPageContent() {
     };
   }, [tripId, loadTrip]);
 
-  function handleSwitchMember(memberId: string) {
-    setCurrentMemberId(memberId);
-    setStoredMemberId(tripId, memberId);
-  }
-
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
@@ -256,7 +251,6 @@ function TripPageContent() {
             trip={trip}
             members={members}
             currentMember={currentMember}
-            onSwitchMember={handleSwitchMember}
             onRefresh={loadTrip}
           />
         )}

@@ -94,13 +94,13 @@ export default function ProfilePage() {
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                Demo mode — changes are ephemeral and not logged to the database.
+                Guest demo mode — temporary session, changes are not saved.
               </p>
             </div>
           </div>
 
           <p className="mt-4 text-sm leading-relaxed text-slate-600">
-            You are currently exploring TripSplit as a <strong>Guest</strong>. Any edits you make in the demo trip stay in your current browser tab session only and are never saved to the database or tracked in user trip history.
+            You are currently exploring TripSplit as a <strong>Guest</strong>. Any changes you make during the demo stay in this temporary session only. Sign in or create an account to save your trips.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -127,7 +127,11 @@ export default function ProfilePage() {
       </div>
 
       {/* Quick Stats */}
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div
+        className={`mb-6 grid gap-4 ${
+          session?.role === 'admin' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+        }`}
+      >
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
           <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
             <Briefcase className="h-4 w-4 text-indigo-500" />
@@ -146,15 +150,17 @@ export default function ProfilePage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-            <Database className="h-4 w-4 text-violet-500" />
-            Sync Mode
+        {session?.role === 'admin' && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+              <Database className="h-4 w-4 text-violet-500" />
+              Sync Mode
+            </div>
+            <p className="mt-1 text-sm font-bold text-slate-900">
+              {isSupabaseConfigured ? 'Supabase Realtime' : 'Local Sync Mode'}
+            </p>
           </div>
-          <p className="mt-1 text-sm font-bold text-slate-900">
-            {isSupabaseConfigured ? 'Supabase Realtime' : 'Local Sync Mode'}
-          </p>
-        </div>
+        )}
       </div>
 
       {/* Profile Form */}

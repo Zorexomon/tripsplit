@@ -260,47 +260,35 @@ export default function Sidebar() {
               ) : null}
             </div>
             <p className="mt-0.5 truncate text-[11px] text-slate-500">
-              {session
-                ? session.email
-                : 'Demo mode • Changes not saved to DB'}
+              {session ? session.email : 'Guest demo mode'}
             </p>
           </div>
         )}
 
-        <div
-          title={
-            isGuest
-              ? 'Ephemeral Demo (Not logged to DB)'
-              : isSupabaseConfigured
-                ? 'Supabase Realtime'
-                : 'Local Sync Mode'
-          }
-          className={`flex items-center rounded-xl bg-slate-50 py-2 text-xs text-slate-600 ${
-            isCollapsed ? 'justify-center px-2' : 'gap-2 px-3'
-          }`}
-        >
-          <Database className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          {!isCollapsed && (
-            <span className="truncate font-medium">
-              {isGuest
-                ? 'Ephemeral Demo'
-                : isSupabaseConfigured
-                  ? 'Supabase Realtime'
-                  : 'Local Sync Mode'}
-            </span>
-          )}
-          {!isCollapsed && (
-            <span
-              className={`ml-auto h-2 w-2 rounded-full ${
-                isGuest
-                  ? 'bg-amber-400'
-                  : isSupabaseConfigured
-                    ? 'bg-emerald-500'
-                    : 'bg-indigo-500'
-              }`}
-            />
-          )}
-        </div>
+        {session?.role === 'admin' && (
+          <div
+            title={
+              isSupabaseConfigured ? 'Supabase Realtime' : 'Local Sync Mode'
+            }
+            className={`flex items-center rounded-xl bg-slate-50 py-2 text-xs text-slate-600 ${
+              isCollapsed ? 'justify-center px-2' : 'gap-2 px-3'
+            }`}
+          >
+            <Database className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            {!isCollapsed && (
+              <span className="truncate font-medium">
+                {isSupabaseConfigured ? 'Supabase Realtime' : 'Local Sync Mode'}
+              </span>
+            )}
+            {!isCollapsed && (
+              <span
+                className={`ml-auto h-2 w-2 rounded-full ${
+                  isSupabaseConfigured ? 'bg-emerald-500' : 'bg-indigo-500'
+                }`}
+              />
+            )}
+          </div>
+        )}
 
         {isGuest ? (
           <Link
