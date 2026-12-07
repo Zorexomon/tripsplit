@@ -179,7 +179,11 @@ Return ONLY valid JSON with this exact shape:
       );
     }
 
-    const parsed = JSON.parse(text) as Partial<StopGuideResult>;
+    const cleanedText = text
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
+    const parsed = JSON.parse(cleanedText) as Partial<StopGuideResult>;
     if (
       Array.isArray(parsed.places) &&
       Array.isArray(parsed.foods) &&
