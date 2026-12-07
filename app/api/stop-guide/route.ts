@@ -108,6 +108,7 @@ export async function POST(request: Request) {
       city?: string;
       duration?: string;
       travelMode?: string;
+      exclude?: string[];
     };
     const city = body.city?.trim();
     if (!city) {
@@ -117,6 +118,10 @@ export async function POST(request: Request) {
       );
     }
 
+    const excludeList = Array.isArray(body.exclude)
+      ? body.exclude.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+      : [];
+
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) {
       return NextResponse.json(
@@ -124,9 +129,14 @@ export async function POST(request: Request) {
       );
     }
 
+    const excludeNote =
+      excludeList.length > 0
+        ? `\nDo NOT repeat any of these already-shown suggestions: ${excludeList.join(', ')}. Give fresh alternatives.`
+        : '';
+
     const prompt = `Give concise travel suggestions for a group trip stop in "${city}"${
       body.duration ? ` (stay: ${body.duration})` : ''
-    }${body.travelMode ? ` (arriving by ${body.travelMode})` : ''}.
+    }${body.travelMode ? ` (arriving by ${body.travelMode})` : ''}.${excludeNote}
 Return ONLY valid JSON with this exact shape:
 {
   "places": ["3-4 must-visit places"],
@@ -145,7 +155,7 @@ Return ONLY valid JSON with this exact shape:
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
             responseMimeType: 'application/json',
-            temperature: 0.5,
+            temperature: excludeList.length > 0 ? 0.85 : 0.5,
           },
         }),
       }

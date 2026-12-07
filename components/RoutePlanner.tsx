@@ -40,6 +40,7 @@ import {
   Sparkles,
   Compass,
   Utensils,
+  RefreshCw,
 } from 'lucide-react';
 import {
   getMidpointPosition,
@@ -248,11 +249,7 @@ function StopEventsView({
   } | null>(null);
   const [loadingGuide, setLoadingGuide] = useState(false);
 
-  async function handleToggleGuide() {
-    if (guide) {
-      setGuide(null);
-      return;
-    }
+  async function fetchGuide(exclude: string[] = []) {
     setLoadingGuide(true);
     try {
       const res = await fetch('/api/stop-guide', {
@@ -262,6 +259,7 @@ function StopEventsView({
           city: stop.location_name,
           duration: stop.duration_text ?? undefined,
           travelMode: stop.travel_mode_to_next ?? undefined,
+          exclude,
         }),
       });
       if (!res.ok) return;
@@ -275,6 +273,19 @@ function StopEventsView({
     } finally {
       setLoadingGuide(false);
     }
+  }
+
+  async function handleToggleGuide() {
+    if (guide) {
+      setGuide(null);
+      return;
+    }
+    await fetchGuide();
+  }
+
+  async function handleRefreshGuide() {
+    if (!guide || loadingGuide) return;
+    await fetchGuide([...guide.places, ...guide.foods]);
   }
 
   async function handleAddSuggestedEvent(title: string) {
@@ -341,13 +352,26 @@ function StopEventsView({
 
       {guide && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 text-xs shadow-sm">
-          <div className="mb-2.5 flex items-center justify-between">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-bold text-emerald-950">
               AI Travel &amp; Food Guide — {stop.location_name}
             </span>
-            <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-              {guide.source === 'ai' ? 'AI Suggestions' : 'Curated Tips'}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                {guide.source === 'ai' ? 'AI Suggestions' : 'Curated Tips'}
+              </span>
+              <button
+                type="button"
+                onClick={handleRefreshGuide}
+                disabled={loadingGuide}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3 w-3 ${loadingGuide ? 'animate-spin' : ''}`}
+                />
+                {loadingGuide ? 'Refreshing...' : 'More Tips'}
+              </button>
+            </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
