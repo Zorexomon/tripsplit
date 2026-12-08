@@ -4,26 +4,60 @@ Collaborative Group Trip Planner with Multi-Stop Routes and Smart Expense Settle
 
 ## Live Deployment
 
-- **Live App (Vercel):** `https://<your-vercel-project>.vercel.app` *(replace with your exact Vercel Production URL from the Vercel Dashboard)*
+- **Live App (Vercel):** `https://<your-vercel-project>.vercel.app` *(replace with your Vercel Production URL)*
 - **GitHub Repository:** https://github.com/Zorexomon/tripsplit
 
 ## Core Features
 
-- **Trip & Group Management:** Create multi-city or single-city trips with base currency, shareable join code / invite link, Admin & Member roles, mid-trip join timestamps, "Mark as Left" exit timestamps, and per-user trip ownership isolation.
-- **Multi-Stop Route Planner:** Add, edit, delete, drag-and-drop reorder (`@dnd-kit`), and insert stops between existing stops, with per-segment travel modes (`car`, `bus`, `train`, `flight`, `bike`, `walk`), arrival/departure dates, duration, notes, and stop events.
-- **Smart Expense Tracking:** Equal and exact-amount splits, upfront/fixed cost tagging, and automatic late-joiner / early-leaver filtering with Admin override.
-- **Live Net Balances & Analytics:** Real-time net balance cards, category-wise breakdown (pie chart), day-wise spending trend (bar chart), Paid vs. Consumed table, and minimised settlement plan.
-- **Real-Time Sync:** Powered by Supabase Realtime when configured, with automatic `localStorage` + `BroadcastChannel` fallback for instant local testing.
+### 1. Trip & Group Management
+- **Multi-City & Single-City Trips:** Create trips with name, origin, destination, start/end dates, base currency (`INR`, `USD`, `EUR`, `GBP`), and `Private` or `Public` visibility.
+- **Shareable Join Codes & Invite Links:** Invite travelers via a 6-character join code or direct invite URL (`/join=<code>`).
+- **Role-Based Access & Ownership Isolation:** Admin and Member roles; users only see trips they created or joined, with direct URL access checks on private trips.
+- **Mid-Trip Joins & Early Exits:** Records `joined_at` timestamps automatically and lets Admins mark members as left (`left_at`) or reactivate them.
+- **Delete Trips:** Trip owners/admins can delete trips directly from **My Trips** with inline two-step confirmation.
+
+### 2. Multi-Stop Route Planning
+- **Dynamic Stop Management:** Add, edit, delete, drag-and-drop reorder (`@dnd-kit`), and insert stops between existing stops at any point in the trip.
+- **6 Travel Modes:** Select `car`, `bus`, `train`, `flight`, `bike`, or `walk` for every leg between consecutive stops.
+- **Stop Metadata & Events:** Store planned arrival/departure dates, stay durations, notes, and city-level events/places per stop.
+
+### 3. Expense Tracking & Live Balances
+- **Rich Expense Entry:** Log title, amount, category (`stay`, `food`, `transport`, `activities`, `shopping`, `other`), date, payer, and split participants.
+- **Equal & Exact Splits:** Support equal splitting and custom exact amounts per person with deterministic integer-paise rounding.
+- **Late-Joiner & Early-Leaver Rules:** Automatically excludes members from expenses dated before their `joined_at` or after their `left_at`, with Admin override for upfront fixed costs (hotels, cabs, tickets).
+- **Live Net Balances:** Real-time running balance cards showing who is owed and who owes at any point in the trip.
+
+### 4. End-of-Trip Analysis & Minimized Settlement
+- **Trip Closure Summary:** Total trip cost and per-person spend.
+- **Interactive Charts (Recharts):** Category-wise spending pie chart and day-wise spending trend bar chart.
+- **Paid vs. Consumed Breakdown:** Clear comparison of what each person paid versus what they actually consumed.
+- **Minimized Debt Simplification:** Greedy min-cash-flow settlement plan showing the fewest possible `X pays Y` transactions.
 
 ## Extra Features
 
-- **AI Stop Guide (Suggestion-Only):** Generates places to visit, local food recommendations, and travel tips per stop via `/api/stop-guide` using a Gemini model fallback chain (`gemini-flash-latest` → `gemini-flash-lite-latest` → `gemini-2.0-flash`) with a curated offline fallback and **More Tips** refresh button. *(All money/settlement math remains 100% deterministic.)*
-- **Interactive Route Map:** Visualizes trip stops and route segments using Leaflet.
-- **Socials, Public Trips & Real-Time Feed:** Discover public trips, send join requests, and browse travel friends from shared trips; public trip visibility changes reflect in real time without page refresh.
-- **Private / Public Trip Toggle:** Switch trips between Private and Public directly from **My Trips**, the **Trip Header**, **Route Planning**, or **Members**.
-- **Global Admin Join-Request Notifications:** Bottom-left real-time toast notifications appear on any screen for trip admins with one-click **Approve**, **Decline**, or **View**.
-- **Traveler Profiles & Avatars:** Upload a profile picture and save optional contact details (phone, contact email, WhatsApp, UPI ID); avatars appear across **Sidebar**, **Members**, and **Socials**.
-- **1-Click Guest Demo:** Unauthenticated visitors can explore a pre-filled 6-day *Rajasthan Circuit* demo trip directly from the landing page.
+- **AI Stop Guide (Suggestion-Only):** Generates must-visit places, local food spots, and transit tips per stop via `/api/stop-guide` using a Gemini model fallback chain (`gemini-flash-latest` → `gemini-flash-lite-latest` → `gemini-2.0-flash`) with per-model timeouts, a **More Tips** refresh button, and an offline curated fallback. *(All expense and settlement math is 100% deterministic.)*
+- **Non-Blocking Hover Place Descriptions:** Hovering or focusing any AI Stop Guide suggestion lazily fetches a short summary in the background without blocking clicks or UI actions.
+- **Country-Scale Route Map & City-Scale Events Map (Leaflet):** Visualizes multi-stop routes on a trip map and plots city events/places on a city-zoomed map (`zoom 12–14`) inside **Plan Events** and single-city trips.
+- **City Autocomplete:** Fast city search suggestions when building trip routes.
+- **Socials & Real-Time Public Trips:** Discover public trips, send join requests, and view travel friends from shared trips; public/private visibility changes sync in real time without page refresh.
+- **Private / Public Visibility Toggle:** Switch trip visibility directly from **My Trips**, the **Trip Header**, **Route Planning**, or **Members**.
+- **Global Bottom-Left Admin Notifications:** Real-time toast notifications appear at the bottom-left on any screen for trip admins when someone requests to join, with one-click **Approve**, **Decline**, or **View**.
+- **Traveler Profiles, Avatars & Contact Details:** Upload a profile photo and save optional phone, contact email, WhatsApp, and UPI ID; member avatars appear across **Sidebar**, **Members**, and **Socials**.
+- **1-Click Guest Demo:** Unauthenticated visitors can explore a pre-filled 6-day *Rajasthan Circuit* trip directly from the landing page.
+
+## Edge Cases Handled
+
+| Scenario | Implementation |
+| --- | --- |
+| Person joins mid-trip | `isMemberEligibleForDate` auto-excludes expenses before `joined_at` unless Admin overrides |
+| Person leaves early | Auto-excludes expenses after `left_at` (`markMemberLeft`) |
+| Partial split | Only selected `expense_splits` affect balances |
+| Payer is part of split | `net = totalPaid - totalConsumed` naturally cancels out the payer's own share |
+| Odd-amount rounding | Integer minor units (`amount_cents`) + deterministic remainder distribution in `splitEqually` |
+| Circular debts | Eliminated by `simplifyDebts` (`lib/settlement.ts`) |
+| Concurrent edits | Supabase Realtime (`postgres_changes`) + `BroadcastChannel` sync |
+| Insert middle stop / change travel mode | Fractional `position` indexing + `travel_mode_to_next` persisted per leg |
+| External AI / geocoding failure | Graceful fallback to curated stop guide & deterministic in-city map offsets |
 
 ## Tech Stack
 
@@ -31,7 +65,7 @@ Collaborative Group Trip Planner with Multi-Stop Routes and Smart Expense Settle
 - **Fonts:** Calistoga, Inter, JetBrains Mono (`next/font/google`)
 - **Backend / Database:** Supabase (PostgreSQL + Realtime)
 - **AI Suggestions:** Google Gemini API (`/api/stop-guide`)
-- **Testing:** Vitest
+- **Testing:** Vitest (`57/57` unit tests across `lib/settlement.test.ts`, `tests/settlement.test.ts`, `tests/trip-ownership.test.ts`)
 - **Deployment:** Vercel
 
 ## Run Locally
@@ -70,4 +104,4 @@ Collaborative Group Trip Planner with Multi-Stop Routes and Smart Expense Settle
 
 1. **Exact Rounding (`splitEqually`):** All monetary values are stored in integer minor units (`amount_cents`). Equal splits compute `base = Math.floor(total / n)` and distribute `total % n` remainder cents (`+1` each) deterministically so splits always sum to the exact expense total.
 2. **Late-Joiner & Early-Leaver Rule (`isMemberEligibleForDate`):** A member is auto-selected for an expense on `expense_date` only if `joined_at <= expense_date` and (`left_at` is null or `left_at >= expense_date`). Admins can explicitly override this for upfront fixed costs.
-3. **Minimised Debt Settlement (`simplifyDebts`):** Each member's net balance is `totalPaid - totalConsumed` (which naturally cancels out a payer's own share). Creditors and debtors are sorted descending and greedily matched (`min(debt, credit)`), eliminating circular debts and minimising the number of transactions.
+3. **Minimised Debt Settlement (`simplifyDebts`):** Each member's net balance is `totalPaid - totalConsumed`. Creditors and debtors are sorted descending and greedily matched (`min(debt, credit)`), eliminating circular debts and minimising the number of transactions.

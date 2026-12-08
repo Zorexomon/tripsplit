@@ -10,8 +10,9 @@ import {
   ArrowRight,
   Plus,
   Receipt,
+  Trash2,
 } from 'lucide-react';
-import { listTrips } from '@/lib/trip-store';
+import { deleteTrip, listTrips } from '@/lib/trip-store';
 import { getAuthSession } from '@/lib/auth';
 import { formatCurrency } from '@/lib/settlement';
 import type { FullTripData } from '@/lib/demo-data';
@@ -20,11 +21,24 @@ import TripVisibilityToggle from '@/components/TripVisibilityToggle';
 export default function TripsPage() {
   const [trips, setTrips] = useState<FullTripData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   async function refreshTrips() {
     const res = await listTrips();
     setTrips(res);
     setLoading(false);
+  }
+
+  async function handleDeleteTrip(tripId: string) {
+    setDeletingId(tripId);
+    try {
+      await deleteTrip(tripId);
+      setTrips((prev) => prev.filter((t) => t.trip.id !== tripId));
+      setConfirmDeleteId(null);
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   useEffect(() => {
@@ -134,11 +148,43 @@ export default function TripsPage() {
                       {trip.join_code}
                     </span>
                   </div>
-                  <TripVisibilityToggle
-                    trip={trip}
-                    isAdmin={isAdmin}
-                    onUpdated={refreshTrips}
-                  />
+                  <div className="flex items-center gap-2">
+                    <TripVisibilityToggle
+                      trip={trip}
+                      isAdmin={isAdmin}
+                      onUpdated={refreshTrips}
+                    />
+                    {confirmDeleteId === trip.id ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={deletingId === trip.id}
+                          onClick={() => handleDeleteTrip(trip.id)}
+                          className="cursor-pointer rounded-lg bg-owes px-2.5 py-1 text-[11px] font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+                        >
+                          {deletingId === trip.id ? 'Deleting...' : 'Confirm'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingId === trip.id}
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="cursor-pointer rounded-lg border border-line bg-surface-muted px-2 py-1 text-[11px] font-semibold text-ink-2 hover:bg-line"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(trip.id)}
+                        aria-label={`Delete ${trip.name}`}
+                        title="Delete trip"
+                        className="cursor-pointer rounded-lg p-1.5 text-ink-3 transition hover:bg-owes/10 hover:text-owes"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );

@@ -1519,3 +1519,37 @@ export function subscribeToAdminJoinRequests(onChange: () => void): () => void {
     for (const fn of cleanups) fn();
   };
 }
+
+export async function deleteTrip(tripId: string): Promise<void> {
+  if (isDemoTrip(tripId)) {
+    const demoStore = readDemoStore();
+    if (demoStore[tripId]) {
+      delete demoStore[tripId];
+      writeDemoStore(demoStore, tripId);
+    }
+    return;
+  }
+  if (isGuestSession()) return;
+
+  if (!isSupabaseConfigured) {
+    const store = readLocalStore();
+    if (store[tripId]) {
+      delete store[tripId];
+      writeLocalStore(store, tripId);
+    }
+    const filteredReqs = readLocalJoinRequests().filter(
+      (r) => r.trip_id !== tripId
+    );
+    writeLocalJoinRequests(filteredReqs, tripId);
+    return;
+  }
+
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.from('trips').delete().eq('id', tripId);
+  if (error) throw error;
+  if (typeof BroadcastChannel !== 'undefined') {
+    const ch = new BroadcastChannel('tripsplit_sync');
+    ch.postMessage({ tripId, deleted: true });
+    ch.close();
+  }
+}

@@ -52,6 +52,113 @@ import CityAutocomplete from './CityAutocomplete';
 import TripVisibilityToggle from './TripVisibilityToggle';
 
 const RouteMap = dynamic(() => import('./RouteMap'), { ssr: false });
+const CityEventsMap = dynamic(() => import('./CityEventsMap'), { ssr: false });
+
+const PLACE_DESC_CACHE = new Map<string, string>();
+
+async function fetchPlaceSummaryNonBlocking(
+  label: string,
+  city: string,
+  kind: 'place' | 'food'
+): Promise<string> {
+  const key = `${city.toLowerCase()}::${label.toLowerCase()}`;
+  const cached = PLACE_DESC_CACHE.get(key);
+  if (cached) return cached;
+
+  const baseName = label.split(/\s+at\s+/i)[0].trim();
+  const candidates = [baseName, `${baseName} ${city}`];
+  for (const query of candidates) {
+    try {
+      const res = await fetch(
+        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
+          query.replace(/\s+/g, '_')
+        )}`,
+        { signal: AbortSignal.timeout(3000) }
+      );
+      if (!res.ok) continue;
+      const data = (await res.json()) as { extract?: string; type?: string };
+      if (data.type === 'disambiguation' || !data.extract) continue;
+      const summary =
+        data.extract.length > 150
+          ? `${data.extract.slice(0, 147).trimEnd()}...`
+          : data.extract;
+      PLACE_DESC_CACHE.set(key, summary);
+      return summary;
+    } catch {
+      // Non-blocking: ignore network errors or timeouts
+    }
+  }
+
+  const fallback =
+    kind === 'food'
+      ? `Popular local food specialty in ${city}.`
+      : `Recommended place to visit in ${city}.`;
+  PLACE_DESC_CACHE.set(key, fallback);
+  return fallback;
+}
+
+function GuideChoiceRow({
+  label,
+  city,
+  kind,
+  isClosed,
+  onAdd,
+}: {
+  label: string;
+  city: string;
+  kind: 'place' | 'food';
+  isClosed: boolean;
+  onAdd: () => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const [desc, setDesc] = useState<string | null>(
+    () => PLACE_DESC_CACHE.get(`${city.toLowerCase()}::${label.toLowerCase()}`) ?? null
+  );
+
+  function handleHoverStart() {
+    setHovered(true);
+    if (!desc) {
+      void fetchPlaceSummaryNonBlocking(label, city, kind).then((text) => {
+        setDesc(text);
+      });
+    }
+  }
+
+  return (
+    <li
+      onMouseEnter={handleHoverStart}
+      onMouseLeave={() => setHovered(false)}
+      className="relative flex items-center justify-between gap-2 text-ink-2"
+    >
+      <span
+        tabIndex={0}
+        onFocus={handleHoverStart}
+        onBlur={() => setHovered(false)}
+        className="cursor-help underline decoration-dotted decoration-line-input underline-offset-2"
+      >
+        • {label}
+      </span>
+      {!isClosed && (
+        <button
+          type="button"
+          onClick={onAdd}
+          className="shrink-0 cursor-pointer rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-forest shadow-2xs hover:bg-forest/10"
+        >
+          + Add Event
+        </button>
+      )}
+      {hovered && (
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute bottom-full left-0 z-30 mb-1.5 w-64 rounded-xl border border-line bg-white p-2.5 text-[11px] leading-relaxed text-ink-2 shadow-lg"
+        >
+          <p className="font-semibold text-ink">{label}</p>
+          <p className="mt-0.5 text-ink-3">{desc ?? 'Loading quick description...'}</p>
+        </div>
+      )}
+    </li>
+  );
+}
 
 function SortableStopCard({
   id,
@@ -250,13 +357,16 @@ function StopEventsView({
     travelTip: string;
   } | null>(null);
   const [loadingGuide, setLoadingGuide] = useState(false);
+  const [guideError, setGuideError] = useState<string | null>(null);
 
   async function fetchGuide(exclude: string[] = []) {
     setLoadingGuide(true);
+    setGuideError(null);
     try {
       const res = await fetch('/api/stop-guide', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           city: stop.location_name,
           duration: stop.duration_text ?? undefined,
@@ -264,7 +374,10 @@ function StopEventsView({
           exclude,
         }),
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        setGuideError('Could not load stop guide right now. Please try again.');
+        return;
+      }
       const data = (await res.json()) as {
         source: 'ai' | 'curated';
         places: string[];
@@ -272,6 +385,8 @@ function StopEventsView({
         travelTip: string;
       };
       setGuide(data);
+    } catch {
+      setGuideError('Request timed out or failed. Please try again.');
     } finally {
       setLoadingGuide(false);
     }
@@ -352,6 +467,25 @@ function StopEventsView({
         )}
       </div>
 
+      {loadingGuide && !guide && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 text-xs font-medium text-emerald-800">
+          Fetching AI Stop Guide for {stop.location_name}...
+        </div>
+      )}
+
+      {guideError && !loadingGuide && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+          <span>{guideError}</span>
+          <button
+            type="button"
+            onClick={() => fetchGuide()}
+            className="cursor-pointer rounded-lg bg-white px-2.5 py-1 font-semibold text-rose-700 shadow-xs hover:bg-rose-100"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {guide && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 text-xs shadow-sm">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -383,21 +517,14 @@ function StopEventsView({
               </p>
               <ul className="space-y-1.5">
                 {guide.places.map((p) => (
-                  <li
+                  <GuideChoiceRow
                     key={p}
-                    className="flex items-center justify-between gap-2 text-ink-2"
-                  >
-                    <span>• {p}</span>
-                    {!isClosed && (
-                      <button
-                        type="button"
-                        onClick={() => handleAddSuggestedEvent(p)}
-                        className="shrink-0 rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-forest shadow-2xs hover:bg-forest/10"
-                      >
-                        + Add Event
-                      </button>
-                    )}
-                  </li>
+                    label={p}
+                    city={stop.location_name}
+                    kind="place"
+                    isClosed={isClosed}
+                    onAdd={() => handleAddSuggestedEvent(p)}
+                  />
                 ))}
               </ul>
             </div>
@@ -408,21 +535,14 @@ function StopEventsView({
               </p>
               <ul className="space-y-1.5">
                 {guide.foods.map((f) => (
-                  <li
+                  <GuideChoiceRow
                     key={f}
-                    className="flex items-center justify-between gap-2 text-ink-2"
-                  >
-                    <span>• {f}</span>
-                    {!isClosed && (
-                      <button
-                        type="button"
-                        onClick={() => handleAddSuggestedEvent(f)}
-                        className="shrink-0 rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-forest shadow-2xs hover:bg-forest/10"
-                      >
-                        + Add Event
-                      </button>
-                    )}
-                  </li>
+                    label={f}
+                    city={stop.location_name}
+                    kind="food"
+                    isClosed={isClosed}
+                    onAdd={() => handleAddSuggestedEvent(f)}
+                  />
                 ))}
               </ul>
             </div>
@@ -651,6 +771,10 @@ function StopEventsView({
             </div>
           ))}
         </div>
+      )}
+
+      {events.length > 0 && (
+        <CityEventsMap cityName={stop.location_name} events={events} />
       )}
     </div>
   );
@@ -1872,7 +1996,21 @@ export default function RoutePlanner({
         </DndContext>
       )}
 
-      {!isSingleCityTrip && stops.length > 0 && <RouteMap stops={stops} />}
+      {isSingleCityTrip ? (
+        stops.length > 0 && (
+          <CityEventsMap
+            cityName={trip.origin}
+            events={stops.map((s) => ({
+              id: s.id,
+              title: s.location_name,
+              date: s.arrival_at?.slice(0, 10) ?? null,
+              time: s.duration_text ?? null,
+            }))}
+          />
+        )
+      ) : (
+        stops.length > 0 && <RouteMap stops={stops} />
+      )}
     </div>
   );
 }

@@ -53,7 +53,7 @@ const KNOWN_COORDS: Record<string, [number, number]> = {
   sydney: [-33.8688, 151.2093],
 };
 
-async function geocodePlace(name: string): Promise<[number, number] | null> {
+export async function geocodePlace(name: string): Promise<[number, number] | null> {
   const key = name.trim().toLowerCase();
   if (KNOWN_COORDS[key]) return KNOWN_COORDS[key];
 
