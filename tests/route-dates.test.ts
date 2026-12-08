@@ -8,6 +8,7 @@ import {
   minYmd,
 } from '../lib/route-dates';
 import { generateJoinCode } from '../lib/demo-data';
+import { getMidpointPosition } from '../lib/trip-store';
 import type { RouteStop } from '../lib/types';
 
 describe('route-dates & join-code helpers', () => {
@@ -43,5 +44,13 @@ describe('route-dates & join-code helpers', () => {
   it('generates 6-character alphanumeric join codes', () => {
     const code = generateJoinCode();
     expect(code).toMatch(/^[A-Z2-9]{6}$/);
+  });
+
+  it('C-8: getMidpointPosition computes fractional positions for middle/head/tail insertions', () => {
+    expect(getMidpointPosition(undefined, undefined)).toBe(1000);
+    expect(getMidpointPosition(1000, undefined)).toBe(2000);
+    expect(getMidpointPosition(undefined, 1000)).toBe(500);
+    expect(getMidpointPosition(1000, 2000)).toBe(1500);
+    expect(getMidpointPosition(1000, 1500)).toBe(1250);
   });
 });

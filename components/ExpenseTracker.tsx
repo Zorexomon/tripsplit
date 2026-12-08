@@ -338,6 +338,9 @@ export default function ExpenseTracker({
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-expense-title"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setShowModal(false);
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 backdrop-blur-sm"
         >
           <form
@@ -357,7 +360,7 @@ export default function ExpenseTracker({
             </div>
 
             {formError && (
-              <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-owes/30 bg-owes/10 p-3 text-xs text-owes">
+              <div id="expense-form-error" role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-owes/30 bg-owes/10 p-3 text-xs text-owes">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{formError}</span>
               </div>
@@ -365,11 +368,14 @@ export default function ExpenseTracker({
 
             <div className="space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-ink-3">
+                <label htmlFor="expense-title-input" className="mb-1 block text-xs font-semibold text-ink-3">
                   Title
                 </label>
                 <input
+                  id="expense-title-input"
+                  autoFocus
                   required
+                  aria-describedby={formError ? 'expense-form-error' : undefined}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g., Jaipur Dinner"

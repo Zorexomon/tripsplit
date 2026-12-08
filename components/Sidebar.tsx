@@ -365,6 +365,9 @@ export default function Sidebar() {
           role="dialog"
           aria-modal="true"
           aria-label="Navigation menu"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setMobileOpen(false);
+          }}
           className="fixed inset-0 z-50 flex lg:hidden"
         >
           <div

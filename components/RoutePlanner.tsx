@@ -14,10 +14,8 @@ import {
 import {
   SortableContext,
   sortableKeyboardCoordinates,
-  useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import {
   MapPin,
   Plus,
@@ -49,6 +47,7 @@ import TripVisibilityToggle from './TripVisibilityToggle';
 
 const RouteMap = dynamic(() => import('./RouteMap'), { ssr: false });
 const CityEventsMap = dynamic(() => import('./CityEventsMap'), { ssr: false });
+import SortableStopCard from './SortableStopCard';
 import StopEventsView from './StopEventsView';
 import {
   diffCalendarDays,
@@ -58,37 +57,6 @@ import {
   formatStayDuration,
   getStopNights,
 } from '@/lib/route-dates';
-
-function SortableStopCard({
-  id,
-  disabled,
-  children,
-}: {
-  id: string;
-  disabled: boolean;
-  children: (handleProps: Record<string, unknown>) => React.ReactNode;
-}) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id, disabled });
-
-  const style: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.6 : 1,
-  };
-
-  return (
-    <div ref={setNodeRef} style={style}>
-      {children({ ...attributes, ...listeners })}
-    </div>
-  );
-}
 
 interface RoutePlannerProps {
   trip: Trip;
