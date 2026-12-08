@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Handshake, ArrowRight, CheckCircle2 } from 'lucide-react';
-import { listTrips } from '@/lib/trip-store';
+import { Handshake, ArrowRight, CheckCircle2, Lock, Unlock } from 'lucide-react';
+import { listTrips, updateTripStatus } from '@/lib/trip-store';
+import { getAuthSession } from '@/lib/auth';
 import {
   computeMemberBalances,
   formatCurrency,
@@ -14,6 +15,7 @@ import type { FullTripData } from '@/lib/demo-data';
 export default function SettlementsPage() {
   const [trips, setTrips] = useState<FullTripData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   useEffect(() => {
     listTrips().then((res) => {
@@ -21,6 +23,23 @@ export default function SettlementsPage() {
       setLoading(false);
     });
   }, []);
+
+  async function handleToggleStatus(tripId: string, currentStatus: 'active' | 'closed') {
+    setTogglingId(tripId);
+    try {
+      const next = currentStatus === 'closed' ? 'active' : 'closed';
+      await updateTripStatus(tripId, next);
+      setTrips((prev) =>
+        prev.map((item) =>
+          item.trip.id === tripId
+            ? { ...item, trip: { ...item.trip, status: next } }
+            : item
+        )
+      );
+    } finally {
+      setTogglingId(null);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
@@ -51,6 +70,16 @@ export default function SettlementsPage() {
             const balances = computeMemberBalances(members, expenses);
             const txns = simplifyDebts(balances);
             const totalCents = expenses.reduce((s, e) => s + e.amount_cents, 0);
+            const sessionEmail = getAuthSession()?.email?.trim().toLowerCase();
+            const isAdmin = Boolean(
+              sessionEmail &&
+                members.some(
+                  (m) =>
+                    m.role === 'admin' &&
+                    m.user_email?.trim().toLowerCase() === sessionEmail
+                )
+            );
+            const isClosed = trip.status === 'closed';
 
             return (
               <div
@@ -79,12 +108,36 @@ export default function SettlementsPage() {
                     </p>
                   </div>
 
-                  <Link
-                    href={`/trip/${trip.id}?tab=settlement`}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-surface-muted"
-                  >
-                    Open Analytics <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        disabled={togglingId === trip.id}
+                        onClick={() => handleToggleStatus(trip.id, trip.status)}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition disabled:opacity-50 ${
+                          isClosed
+                            ? 'bg-ink-2 hover:bg-ink-3'
+                            : 'bg-forest hover:bg-forest-hover'
+                        }`}
+                      >
+                        {isClosed ? (
+                          <>
+                            <Unlock className="h-3.5 w-3.5" /> Reopen Trip
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="h-3.5 w-3.5" /> Lock Expenses
+                          </>
+                        )}
+                      </button>
+                    )}
+                    <Link
+                      href={`/trip/${trip.id}?tab=settlement`}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-surface-muted"
+                    >
+                      Open Analytics <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
                 </div>
 
                 {txns.length === 0 ? (

@@ -556,7 +556,7 @@ function StopEventsView({
       {showAdd && !isClosed && (
         <form
           onSubmit={handleAdd}
-          className="rounded-2xl border border-forest/20 bg-forest/70 p-5 shadow-sm"
+          className="rounded-2xl border border-forest/20 bg-forest/10 p-5 shadow-sm"
         >
           <div className="mb-3 flex items-center justify-between">
             <h4 className="text-sm font-bold text-forest">
@@ -1326,7 +1326,7 @@ export default function RoutePlanner({
       {insertAtIndex !== null && !isClosed && (
         <form
           onSubmit={handleAddStop}
-          className="rounded-2xl border border-forest/20 bg-forest/70 p-5 shadow-sm"
+          className="rounded-2xl border border-forest/20 bg-forest/10 p-5 shadow-sm"
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>

@@ -120,7 +120,7 @@ export default function AnalyticsSettlement({
         className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 shadow-sm ${
           isClosed
             ? 'border-owed/30 bg-owed/10'
-            : 'border-forest/20 bg-forest/70'
+            : 'border-forest/20 bg-forest/10'
         }`}
       >
         <div>
