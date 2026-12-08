@@ -9,8 +9,6 @@ import {
   UserMinus,
   RotateCcw,
   Users,
-  Globe,
-  Lock,
   X,
 } from 'lucide-react';
 import {
@@ -19,15 +17,16 @@ import {
   markMemberLeft,
   respondToJoinRequest,
   updateMemberRole,
-  updateTripVisibility,
 } from '@/lib/trip-store';
 import type {
   JoinRequest,
   MemberRole,
   Trip,
   TripMember,
-  TripVisibility,
 } from '@/lib/types';
+
+import TripVisibilityToggle from './TripVisibilityToggle';
+import UserAvatar from './UserAvatar';
 
 interface MembersPanelProps {
   trip: Trip;
@@ -49,7 +48,6 @@ export default function MembersPanel({
   const [newJoinedAt, setNewJoinedAt] = useState(trip.start_date);
   const [adding, setAdding] = useState(false);
   const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
-  const [togglingVisibility, setTogglingVisibility] = useState(false);
 
   const isAdmin = currentMember?.role === 'admin';
 
@@ -63,18 +61,6 @@ export default function MembersPanel({
       cancelled = true;
     };
   }, [trip.id, isAdmin, members.length]);
-
-  async function handleVisibilityToggle() {
-    setTogglingVisibility(true);
-    try {
-      const next: TripVisibility =
-        trip.visibility === 'public' ? 'private' : 'public';
-      await updateTripVisibility(trip.id, next);
-      onRefresh();
-    } finally {
-      setTogglingVisibility(false);
-    }
-  }
 
   async function handleJoinRequestAction(
     req: JoinRequest,
@@ -164,28 +150,12 @@ export default function MembersPanel({
             {copiedLink ? 'Invite Link Copied!' : 'Copy Invite Link'}
           </button>
 
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={handleVisibilityToggle}
-              disabled={togglingVisibility}
-              className={`ml-auto inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-                trip.visibility === 'public'
-                  ? 'border-forest/20 bg-forest/10 text-forest hover:bg-forest/10'
-                  : 'border-line bg-surface-muted text-ink-2 hover:bg-surface-muted'
-              }`}
-            >
-              {trip.visibility === 'public' ? (
-                <>
-                  <Globe className="h-3.5 w-3.5" /> Public in Socials
-                </>
-              ) : (
-                <>
-                  <Lock className="h-3.5 w-3.5" /> Private Trip
-                </>
-              )}
-            </button>
-          )}
+          <TripVisibilityToggle
+            trip={trip}
+            isAdmin={isAdmin}
+            onUpdated={onRefresh}
+            className="ml-auto"
+          />
         </div>
       </div>
 
@@ -247,15 +217,12 @@ export default function MembersPanel({
               className="flex flex-wrap items-center justify-between gap-3 py-3"
             >
               <div className="flex items-center gap-3">
-                <div
-                  className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold ${
-                    m.is_active
-                      ? 'bg-forest/10 text-forest'
-                      : 'bg-surface-muted text-ink-muted'
-                  }`}
-                >
-                  {m.display_name.charAt(0).toUpperCase()}
-                </div>
+                <UserAvatar
+                  name={m.display_name}
+                  email={m.user_email}
+                  muted={!m.is_active}
+                  size="md"
+                />
                 <div>
                   <div className="flex items-center gap-2">
                     <span

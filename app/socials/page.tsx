@@ -28,6 +28,7 @@ import {
 } from '@/lib/trip-store';
 import type { FullTripData } from '@/lib/demo-data';
 import type { JoinRequestStatus } from '@/lib/types';
+import UserAvatar from '@/components/UserAvatar';
 
 type SocialTab = 'friends' | 'public';
 const BATCH_SIZE = 6;
@@ -277,13 +278,20 @@ export default function SocialsPage() {
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h2 className="text-base font-bold text-ink">
-                          {friend.displayName}
-                        </h2>
-                        {friend.email && (
-                          <p className="text-xs text-ink-3">{friend.email}</p>
-                        )}
+                      <div className="flex items-center gap-3">
+                        <UserAvatar
+                          name={friend.displayName}
+                          email={friend.email}
+                          size="md"
+                        />
+                        <div>
+                          <h2 className="text-base font-bold text-ink">
+                            {friend.displayName}
+                          </h2>
+                          {friend.email && (
+                            <p className="text-xs text-ink-3">{friend.email}</p>
+                          )}
+                        </div>
                       </div>
                       <span className="rounded-full bg-forest/10 px-2.5 py-0.5 text-xs font-semibold text-forest">
                         {friend.sharedTrips.length} shared trip

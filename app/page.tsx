@@ -450,7 +450,7 @@ function LoginPitchView({
                   autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@tripsplit.app"
+                  placeholder="you@example.com"
                   className="min-h-[44px] w-full rounded-xl border border-[#D6CEC2] bg-[#FAF7F2] px-3.5 py-2.5 text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#EA580C] focus:outline-none"
                 />
               </div>

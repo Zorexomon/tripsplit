@@ -3,7 +3,22 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { User, Check, Database, Briefcase, Receipt, Shield, LogOut, LogIn } from 'lucide-react';
+import {
+  User,
+  Check,
+  Database,
+  Briefcase,
+  Receipt,
+  Shield,
+  LogOut,
+  LogIn,
+  Camera,
+  Phone,
+  Mail,
+  MessageCircle,
+  Trash2,
+} from 'lucide-react';
+import UserAvatar from '@/components/UserAvatar';
 import {
   getUserProfile,
   listTrips,
@@ -48,11 +63,12 @@ export default function ProfilePage() {
   }, [rawSession]);
 
   const [profile, setProfile] = useState<UserProfile>(() => {
-    const loaded = getUserProfile();
-    if (!loaded.displayName && session?.displayName) {
-      return { ...loaded, displayName: session.displayName };
-    }
-    return loaded;
+    const loaded = getUserProfile(session?.email);
+    return {
+      ...loaded,
+      displayName: loaded.displayName || session?.displayName || '',
+      contactEmail: loaded.contactEmail || session?.email || '',
+    };
   });
   const [saved, setSaved] = useState(false);
   const [stats, setStats] = useState({ totalTrips: 0, totalExpenses: 0 });
@@ -70,10 +86,39 @@ export default function ProfilePage() {
     };
   }, [session]);
 
+  function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const size = 160;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        setProfile((p) => {
+          const next = { ...p, avatarUrl: dataUrl };
+          if (session) saveUserProfile(next, session.email);
+          return next;
+        });
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!session) return;
-    saveUserProfile(profile);
+    saveUserProfile(profile, session.email);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   }
@@ -168,11 +213,14 @@ export default function ProfilePage() {
         onSubmit={handleSave}
         className="space-y-5 rounded-2xl border border-line bg-white p-6 shadow-xs"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-forest/10 text-forest">
-              <User className="h-6 w-6" />
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+          <div className="flex items-center gap-3.5">
+            <UserAvatar
+              name={profile.displayName || session?.displayName || 'Traveler'}
+              email={session?.email}
+              avatarUrl={profile.avatarUrl}
+              size="lg"
+            />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-ink">
@@ -190,6 +238,31 @@ export default function ProfilePage() {
                   ? `Signed in as ${session.email}`
                   : 'Saved locally in your browser for quick trip creation & joining.'}
               </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface-muted px-2.5 py-1 text-xs font-semibold text-ink-2 transition hover:bg-line/60">
+                  <Camera className="h-3.5 w-3.5 text-forest" />
+                  {profile.avatarUrl ? 'Change Photo' : 'Upload Photo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleAvatarChange}
+                    className="sr-only"
+                  />
+                </label>
+                {profile.avatarUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = { ...profile, avatarUrl: '' };
+                      setProfile(next);
+                      if (session) saveUserProfile(next, session.email);
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-owes hover:bg-owes/10"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Remove
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -254,6 +327,56 @@ export default function ProfilePage() {
             placeholder="e.g. aman@okaxis"
             className="mt-1.5 w-full rounded-xl border border-line px-3.5 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-forest/20"
           />
+        </div>
+
+        <div className="border-t border-line pt-4">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-ink-3">
+            Contact Details
+          </h3>
+          <div className="mt-3 grid gap-4 sm:grid-cols-3">
+            <div>
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-ink-2">
+                <Phone className="h-3.5 w-3.5 text-forest" /> Phone Number
+              </label>
+              <input
+                type="tel"
+                value={profile.phone ?? ''}
+                onChange={(e) => setProfile((p) => ({ ...p, phone: e.target.value }))}
+                placeholder="e.g. +91 98765 43210"
+                className="mt-1.5 w-full rounded-xl border border-line px-3.5 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-forest/20"
+              />
+            </div>
+
+            <div>
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-ink-2">
+                <Mail className="h-3.5 w-3.5 text-forest" /> Contact Email
+              </label>
+              <input
+                type="email"
+                value={profile.contactEmail ?? ''}
+                onChange={(e) =>
+                  setProfile((p) => ({ ...p, contactEmail: e.target.value }))
+                }
+                placeholder="e.g. you@example.com"
+                className="mt-1.5 w-full rounded-xl border border-line px-3.5 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-forest/20"
+              />
+            </div>
+
+            <div>
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-ink-2">
+                <MessageCircle className="h-3.5 w-3.5 text-forest" /> WhatsApp (Optional)
+              </label>
+              <input
+                type="tel"
+                value={profile.whatsapp ?? ''}
+                onChange={(e) =>
+                  setProfile((p) => ({ ...p, whatsapp: e.target.value }))
+                }
+                placeholder="e.g. +91 98765 43210"
+                className="mt-1.5 w-full rounded-xl border border-line px-3.5 py-2.5 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-forest/20"
+              />
+            </div>
+          </div>
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-2">

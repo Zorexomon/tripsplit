@@ -27,6 +27,7 @@ import RoutePlanner from '@/components/RoutePlanner';
 import ExpenseTracker from '@/components/ExpenseTracker';
 import MembersPanel from '@/components/MembersPanel';
 import AnalyticsSettlement from '@/components/AnalyticsSettlement';
+import TripVisibilityToggle from '@/components/TripVisibilityToggle';
 
 type TabKey = 'route' | 'expenses' | 'members' | 'settlement';
 
@@ -214,12 +215,19 @@ function TripPageContent() {
               </div>
             </div>
 
-            <button
-              onClick={loadTrip}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink-3 hover:bg-surface-muted"
-            >
-              <RefreshCw className="h-3.5 w-3.5" /> Sync
-            </button>
+            <div className="flex items-center gap-2">
+              <TripVisibilityToggle
+                trip={trip}
+                isAdmin={currentMember?.role === 'admin'}
+                onUpdated={loadTrip}
+              />
+              <button
+                onClick={loadTrip}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink-3 hover:bg-surface-muted"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> Sync
+              </button>
+            </div>
           </div>
 
           {/* Navigation Tabs */}
@@ -254,6 +262,7 @@ function TripPageContent() {
             tripId={trip.id}
             stops={stops}
             isClosed={trip.status === 'closed'}
+            isAdmin={currentMember?.role === 'admin'}
             onRefresh={loadTrip}
           />
         )}

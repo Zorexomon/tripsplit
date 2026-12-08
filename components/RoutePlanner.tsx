@@ -49,6 +49,7 @@ import {
 } from '@/lib/trip-store';
 import type { RouteStop, StopEvent, TravelMode, Trip } from '@/lib/types';
 import CityAutocomplete from './CityAutocomplete';
+import TripVisibilityToggle from './TripVisibilityToggle';
 
 const RouteMap = dynamic(() => import('./RouteMap'), { ssr: false });
 
@@ -88,6 +89,7 @@ interface RoutePlannerProps {
   tripId: string;
   stops: RouteStop[];
   isClosed: boolean;
+  isAdmin?: boolean;
   onRefresh: () => void;
 }
 
@@ -659,6 +661,7 @@ export default function RoutePlanner({
   tripId,
   stops,
   isClosed,
+  isAdmin = false,
   onRefresh,
 }: RoutePlannerProps) {
   const isSingleCityTrip = trip.trip_mode === 'single_city';
@@ -1164,28 +1167,35 @@ export default function RoutePlanner({
           </div>
         </div>
 
-        {!isClosed && (
-          <button
-            type="button"
-            onClick={() =>
-              openAddStopForm(
-                isSingleCityTrip
-                  ? stops.length
-                  : stops.length === 1
-                  ? 1
-                  : stops.length - 1
-              )
-            }
-            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent"
-          >
-            <Plus className="h-4 w-4" />{' '}
-            {isSingleCityTrip
-              ? 'Add Place / Event'
-              : stops.length === 1
-              ? 'Add Destination Stop'
-              : 'Add Stop'}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <TripVisibilityToggle
+            trip={trip}
+            isAdmin={isAdmin}
+            onUpdated={onRefresh}
+          />
+          {!isClosed && (
+            <button
+              type="button"
+              onClick={() =>
+                openAddStopForm(
+                  isSingleCityTrip
+                    ? stops.length
+                    : stops.length === 1
+                    ? 1
+                    : stops.length - 1
+                )
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent"
+            >
+              <Plus className="h-4 w-4" />{' '}
+              {isSingleCityTrip
+                ? 'Add Place / Event'
+                : stops.length === 1
+                ? 'Add Destination Stop'
+                : 'Add Stop'}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Add / Insert Form */}

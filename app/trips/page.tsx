@@ -12,18 +12,31 @@ import {
   Receipt,
 } from 'lucide-react';
 import { listTrips } from '@/lib/trip-store';
+import { getAuthSession } from '@/lib/auth';
 import { formatCurrency } from '@/lib/settlement';
 import type { FullTripData } from '@/lib/demo-data';
+import TripVisibilityToggle from '@/components/TripVisibilityToggle';
 
 export default function TripsPage() {
   const [trips, setTrips] = useState<FullTripData[]>([]);
   const [loading, setLoading] = useState(true);
 
+  async function refreshTrips() {
+    const res = await listTrips();
+    setTrips(res);
+    setLoading(false);
+  }
+
   useEffect(() => {
+    let cancelled = false;
     listTrips().then((res) => {
+      if (cancelled) return;
       setTrips(res);
       setLoading(false);
     });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
@@ -66,13 +79,21 @@ export default function TripsPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           {trips.map(({ trip, members, stops, expenses }) => {
             const totalCents = expenses.reduce((sum, e) => sum + e.amount_cents, 0);
+            const sessionEmail = getAuthSession()?.email?.trim().toLowerCase();
+            const isAdmin = Boolean(
+              sessionEmail &&
+                members.some(
+                  (m) =>
+                    m.role === 'admin' &&
+                    m.user_email?.trim().toLowerCase() === sessionEmail
+                )
+            );
             return (
-              <Link
+              <div
                 key={trip.id}
-                href={`/trip/${trip.id}`}
                 className="group flex flex-col justify-between rounded-2xl border border-line bg-white p-5 shadow-xs transition hover:border-forest/30 hover:shadow-md"
               >
-                <div>
+                <Link href={`/trip/${trip.id}`} className="block">
                   <div className="flex items-start justify-between gap-2">
                     <h2 className="text-lg font-bold text-ink group-hover:text-forest">
                       {trip.name}
@@ -97,9 +118,9 @@ export default function TripsPage() {
                     <Calendar className="h-3.5 w-3.5" />
                     {trip.start_date} to {trip.end_date}
                   </p>
-                </div>
+                </Link>
 
-                <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-xs text-ink-3">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-ink-3">
                   <div className="flex items-center gap-3">
                     <span className="inline-flex items-center gap-1 font-medium">
                       <Users className="h-3.5 w-3.5 text-ink-muted" />
@@ -109,12 +130,17 @@ export default function TripsPage() {
                       <Receipt className="h-3.5 w-3.5 text-ink-muted" />
                       {formatCurrency(totalCents, trip.base_currency)}
                     </span>
+                    <span className="font-mono font-semibold text-forest">
+                      {trip.join_code}
+                    </span>
                   </div>
-                  <span className="font-mono font-semibold text-forest">
-                    {trip.join_code}
-                  </span>
+                  <TripVisibilityToggle
+                    trip={trip}
+                    isAdmin={isAdmin}
+                    onUpdated={refreshTrips}
+                  />
                 </div>
-              </Link>
+              </div>
             );
           })}
         </div>
