@@ -304,20 +304,20 @@ function StopEventsView({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-forest/20 bg-white p-5 shadow-sm">
         <div>
           <button
             type="button"
             onClick={onBack}
-            className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-500"
+            className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-forest hover:text-forest"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Multi-City Route
           </button>
-          <h3 className="text-lg font-bold text-slate-900">
+          <h3 className="text-lg font-bold text-ink">
             {stop.location_name} — City Events &amp; Places
           </h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-ink-3">
             Single-city mode for {stop.location_name} • {events.length} event
             {events.length === 1 ? '' : 's'} planned • Available dates: {minDate}
             {maxDate ? ` to ${maxDate}` : ''}
@@ -342,7 +342,7 @@ function StopEventsView({
             <button
               type="button"
               onClick={() => setShowAdd((s) => !s)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent"
             >
               <Plus className="h-4 w-4" /> Add Event / Place
             </button>
@@ -375,7 +375,7 @@ function StopEventsView({
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <p className="mb-1.5 flex items-center gap-1 font-semibold text-slate-800">
+              <p className="mb-1.5 flex items-center gap-1 font-semibold text-ink">
                 <MapPin className="h-3.5 w-3.5 text-emerald-600" />
                 Places to Visit
               </p>
@@ -383,14 +383,14 @@ function StopEventsView({
                 {guide.places.map((p) => (
                   <li
                     key={p}
-                    className="flex items-center justify-between gap-2 text-slate-700"
+                    className="flex items-center justify-between gap-2 text-ink-2"
                   >
                     <span>• {p}</span>
                     {!isClosed && (
                       <button
                         type="button"
                         onClick={() => handleAddSuggestedEvent(p)}
-                        className="shrink-0 rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-600 shadow-2xs hover:bg-indigo-50"
+                        className="shrink-0 rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-forest shadow-2xs hover:bg-forest/10"
                       >
                         + Add Event
                       </button>
@@ -400,7 +400,7 @@ function StopEventsView({
               </ul>
             </div>
             <div>
-              <p className="mb-1.5 flex items-center gap-1 font-semibold text-slate-800">
+              <p className="mb-1.5 flex items-center gap-1 font-semibold text-ink">
                 <Utensils className="h-3.5 w-3.5 text-amber-600" />
                 Local Food
               </p>
@@ -408,14 +408,14 @@ function StopEventsView({
                 {guide.foods.map((f) => (
                   <li
                     key={f}
-                    className="flex items-center justify-between gap-2 text-slate-700"
+                    className="flex items-center justify-between gap-2 text-ink-2"
                   >
                     <span>• {f}</span>
                     {!isClosed && (
                       <button
                         type="button"
                         onClick={() => handleAddSuggestedEvent(f)}
-                        className="shrink-0 rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-600 shadow-2xs hover:bg-indigo-50"
+                        className="shrink-0 rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-forest shadow-2xs hover:bg-forest/10"
                       >
                         + Add Event
                       </button>
@@ -434,23 +434,23 @@ function StopEventsView({
       {showAdd && !isClosed && (
         <form
           onSubmit={handleAdd}
-          className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-5 shadow-sm"
+          className="rounded-2xl border border-forest/20 bg-forest/70 p-5 shadow-sm"
         >
           <div className="mb-3 flex items-center justify-between">
-            <h4 className="text-sm font-bold text-indigo-950">
+            <h4 className="text-sm font-bold text-forest">
               Add Event or Place in {stop.location_name}
             </h4>
             <button
               type="button"
               onClick={() => setShowAdd(false)}
-              className="rounded-lg p-1 text-slate-500 hover:bg-white"
+              className="rounded-lg p-1 text-ink-3 hover:bg-white"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-indigo-950">
+              <label className="mb-1 block text-xs font-semibold text-forest">
                 Event / Place Name
               </label>
               <input
@@ -458,11 +458,11 @@ function StopEventsView({
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="e.g., Amber Fort, Sunset Cruise"
-                className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-indigo-950">
+              <label className="mb-1 block text-xs font-semibold text-forest">
                 Date
               </label>
               <input
@@ -471,29 +471,29 @@ function StopEventsView({
                 max={maxDate}
                 value={newDate}
                 onChange={(e) => setNewDate(e.target.value)}
-                className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-indigo-950">
+              <label className="mb-1 block text-xs font-semibold text-forest">
                 Time / Slot
               </label>
               <input
                 value={newTime}
                 onChange={(e) => setNewTime(e.target.value)}
                 placeholder="e.g., 10:00 AM - 1:00 PM"
-                className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-indigo-950">
+              <label className="mb-1 block text-xs font-semibold text-forest">
                 Notes
               </label>
               <input
                 value={newNotes}
                 onChange={(e) => setNewNotes(e.target.value)}
                 placeholder="Tickets, dress code, etc."
-                className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
               />
             </div>
           </div>
@@ -501,14 +501,14 @@ function StopEventsView({
             <button
               type="button"
               onClick={() => setShowAdd(false)}
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700"
+              className="rounded-xl border border-line-input bg-white px-3.5 py-2 text-xs font-semibold text-ink-2"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+              className="rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent disabled:opacity-50"
             >
               {saving ? 'Saving...' : 'Save Event'}
             </button>
@@ -517,12 +517,12 @@ function StopEventsView({
       )}
 
       {events.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <Sparkles className="mx-auto mb-2 h-8 w-8 text-slate-300" />
-          <p className="text-sm font-semibold text-slate-900">
+        <div className="rounded-2xl border border-dashed border-line-input bg-white p-10 text-center">
+          <Sparkles className="mx-auto mb-2 h-8 w-8 text-ink-muted" />
+          <p className="text-sm font-semibold text-ink">
             No events planned in {stop.location_name} yet
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-ink-3">
             Add places to visit, activities, or dining spots for this city stop.
           </p>
         </div>
@@ -531,7 +531,7 @@ function StopEventsView({
           {events.map((ev, idx) => (
             <div
               key={ev.id}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+              className="rounded-2xl border border-line bg-white p-4 shadow-sm"
             >
               {editingId === ev.id ? (
                 <div className="space-y-3">
@@ -540,7 +540,7 @@ function StopEventsView({
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
                       placeholder="Event name"
-                      className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      className="rounded-lg border border-line px-3 py-2 text-sm"
                     />
                     <input
                       type="date"
@@ -548,33 +548,33 @@ function StopEventsView({
                       max={maxDate}
                       value={editDate}
                       onChange={(e) => setEditDate(e.target.value)}
-                      className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      className="rounded-lg border border-line px-3 py-2 text-sm"
                     />
                     <input
                       value={editTime}
                       onChange={(e) => setEditTime(e.target.value)}
                       placeholder="Time / Slot"
-                      className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      className="rounded-lg border border-line px-3 py-2 text-sm"
                     />
                     <input
                       value={editNotes}
                       onChange={(e) => setEditNotes(e.target.value)}
                       placeholder="Notes"
-                      className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      className="rounded-lg border border-line px-3 py-2 text-sm"
                     />
                   </div>
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setEditingId(null)}
-                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600"
+                      className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-3"
                     >
                       Cancel
                     </button>
                     <button
                       type="button"
                       onClick={() => handleSaveEdit(ev.id)}
-                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white"
+                      className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white"
                     >
                       Save
                     </button>
@@ -583,22 +583,22 @@ function StopEventsView({
               ) : (
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
-                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">
+                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-forest/10 text-xs font-bold text-forest">
                       {idx + 1}
                     </div>
                     <div>
-                      <h4 className="text-sm font-bold text-slate-900">
+                      <h4 className="text-sm font-bold text-ink">
                         {ev.title}
                       </h4>
                       {(ev.date || ev.time) && (
-                        <p className="mt-0.5 text-xs text-slate-500">
+                        <p className="mt-0.5 text-xs text-ink-3">
                           {ev.date}
                           {ev.date && ev.time && ' • '}
                           {ev.time}
                         </p>
                       )}
                       {ev.notes && (
-                        <p className="mt-1 text-xs text-slate-600">{ev.notes}</p>
+                        <p className="mt-1 text-xs text-ink-3">{ev.notes}</p>
                       )}
                     </div>
                   </div>
@@ -609,7 +609,7 @@ function StopEventsView({
                         type="button"
                         onClick={() => handleMoveEvent(idx, -1)}
                         disabled={idx === 0 || saving}
-                        className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                        className="rounded-lg p-1.5 text-ink-3 hover:bg-surface-muted disabled:opacity-30"
                       >
                         <ArrowUp className="h-4 w-4" />
                       </button>
@@ -617,7 +617,7 @@ function StopEventsView({
                         type="button"
                         onClick={() => handleMoveEvent(idx, 1)}
                         disabled={idx === events.length - 1 || saving}
-                        className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                        className="rounded-lg p-1.5 text-ink-3 hover:bg-surface-muted disabled:opacity-30"
                       >
                         <ArrowDown className="h-4 w-4" />
                       </button>
@@ -630,7 +630,7 @@ function StopEventsView({
                           setEditTime(ev.time ?? '');
                           setEditNotes(ev.notes ?? '');
                         }}
-                        className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                        className="rounded-lg p-1.5 text-ink-3 hover:bg-surface-muted"
                       >
                         <Pencil className="h-4 w-4" />
                       </button>
@@ -1111,10 +1111,10 @@ export default function RoutePlanner({
   return (
     <div className="space-y-6">
       {/* Route Summary Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-5 shadow-sm">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-bold text-slate-900">
+            <h3 className="text-base font-bold text-ink">
               {isSingleCityTrip
                 ? `City Itinerary — ${trip.origin} (${stops.length} place${
                     stops.length === 1 ? '' : 's'
@@ -1123,11 +1123,11 @@ export default function RoutePlanner({
                     stops.length === 1 ? '' : 's'
                   })`}
             </h3>
-            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+            <span className="rounded-full bg-forest/10 px-2.5 py-0.5 text-[11px] font-semibold text-forest">
               {isSingleCityTrip ? 'Single-City' : 'Multi-City'}
             </span>
           </div>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-ink-3">
             {stops.length > 0
               ? stops.map((s) => s.location_name).join(' → ')
               : isSingleCityTrip
@@ -1135,8 +1135,8 @@ export default function RoutePlanner({
               : ''}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
-              <Calendar className="h-3 w-3 text-indigo-500" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-ink-2">
+              <Calendar className="h-3 w-3 text-forest" />
               {hasEndDate
                 ? `${trip.start_date} → ${effectiveEndDate} (${totalTripNights} nights / ${totalTripNights + 1} days)`
                 : `Starts ${trip.start_date} • End date not set yet`}
@@ -1155,7 +1155,7 @@ export default function RoutePlanner({
                   left
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-700">
+                <span className="inline-flex items-center gap-1 rounded-full bg-forest/10 px-2.5 py-0.5 font-semibold text-forest">
                   {stops.length === 1
                     ? 'Add 2nd stop to set Destination & trip dates'
                     : 'Edit Destination stop dates to set trip end date'}
@@ -1176,7 +1176,7 @@ export default function RoutePlanner({
                   : stops.length - 1
               )
             }
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent"
           >
             <Plus className="h-4 w-4" />{' '}
             {isSingleCityTrip
@@ -1192,11 +1192,11 @@ export default function RoutePlanner({
       {insertAtIndex !== null && !isClosed && (
         <form
           onSubmit={handleAddStop}
-          className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-5 shadow-sm"
+          className="rounded-2xl border border-forest/20 bg-forest/70 p-5 shadow-sm"
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-sm font-bold text-indigo-950">
+              <h4 className="text-sm font-bold text-forest">
                 {isSingleCityTrip
                   ? `Add Place / Event in ${trip.origin}`
                   : isAddingDestinationStop
@@ -1204,7 +1204,7 @@ export default function RoutePlanner({
                   : `Insert Stop at Position #${insertAtIndex + 1}`}
               </h4>
               {!isSingleCityTrip && hasEndDate && !isAddingDestinationStop && (
-                <p className="text-xs text-indigo-700">
+                <p className="text-xs text-forest">
                   Available duration left:{' '}
                   <strong>
                     {availableNightsLeft} night
@@ -1218,7 +1218,7 @@ export default function RoutePlanner({
             <button
               type="button"
               onClick={() => setInsertAtIndex(null)}
-              className="rounded-lg p-1 text-slate-500 hover:bg-white"
+              className="rounded-lg p-1 text-ink-3 hover:bg-white"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1227,7 +1227,7 @@ export default function RoutePlanner({
           {isSingleCityTrip ? (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-indigo-950">
+                <label className="mb-1 block text-xs font-semibold text-forest">
                   Place / Event Name
                 </label>
                 <input
@@ -1235,11 +1235,11 @@ export default function RoutePlanner({
                   value={newLocation}
                   onChange={(e) => setNewLocation(e.target.value)}
                   placeholder="e.g., Baga Beach, Museum"
-                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-indigo-950">
+                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-forest">
                   <Calendar className="h-3 w-3" /> Date
                 </label>
                 <input
@@ -1248,36 +1248,36 @@ export default function RoutePlanner({
                   max={hasEndDate ? trip.end_date : undefined}
                   value={newArrivalDate}
                   onChange={(e) => setNewArrivalDate(e.target.value)}
-                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-indigo-950">
+                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-forest">
                   <Clock className="h-3 w-3" /> Time / Duration
                 </label>
                 <input
                   value={newTimeSlot}
                   onChange={(e) => setNewTimeSlot(e.target.value)}
                   placeholder="e.g., 4:00 PM - 7:00 PM"
-                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-indigo-950">
+                <label className="mb-1 block text-xs font-semibold text-forest">
                   Notes
                 </label>
                 <input
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
                   placeholder="Tickets, meetup spot, etc."
-                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
                 />
               </div>
             </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-indigo-950">
+                <label className="mb-1 block text-xs font-semibold text-forest">
                   Stop / City Name
                 </label>
                 <CityAutocomplete
@@ -1285,12 +1285,12 @@ export default function RoutePlanner({
                   value={newLocation}
                   onChange={setNewLocation}
                   placeholder="e.g., Ajmer, Paris, Tokyo"
-                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-indigo-950">
+                <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-forest">
                   <Calendar className="h-3 w-3" />{' '}
                   {isAddingDestinationStop ? 'Trip End (Optional)' : 'Arrival Date'}
                 </label>
@@ -1316,13 +1316,13 @@ export default function RoutePlanner({
                       setNewDepartureDate(nextMax);
                     }
                   }}
-                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
                 />
               </div>
 
               {!isAddingDestinationStop && (
                 <div>
-                  <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-indigo-950">
+                  <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-forest">
                     <Calendar className="h-3 w-3" /> Departure Date
                   </label>
                   <input
@@ -1332,20 +1332,20 @@ export default function RoutePlanner({
                     max={addMaxDeparture}
                     value={newDepartureDate}
                     onChange={(e) => setNewDepartureDate(e.target.value)}
-                    className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
                   />
                 </div>
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-indigo-950">
+                <label className="mb-1 block text-xs font-semibold text-forest">
                   Notes
                 </label>
                 <input
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
                   placeholder="Places, hotel, etc."
-                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
                 />
               </div>
             </div>
@@ -1353,7 +1353,7 @@ export default function RoutePlanner({
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             {!isSingleCityTrip ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-indigo-700 shadow-2xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-forest shadow-2xs">
                 <Clock className="h-3.5 w-3.5" />
                 Stay Duration: {newStopPreviewDuration || 'Select dates'}
               </span>
@@ -1365,14 +1365,14 @@ export default function RoutePlanner({
               <button
                 type="button"
                 onClick={() => setInsertAtIndex(null)}
-                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700"
+                className="rounded-xl border border-line-input bg-white px-3.5 py-2 text-xs font-semibold text-ink-2"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                className="rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent disabled:opacity-50"
               >
                 {saving
                   ? 'Saving...'
@@ -1387,12 +1387,12 @@ export default function RoutePlanner({
 
       {/* Stops / Places Timeline */}
       {stops.length === 0 && isSingleCityTrip ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <MapPin className="mx-auto mb-2 h-8 w-8 text-slate-300" />
-          <p className="text-sm font-semibold text-slate-900">
+        <div className="rounded-2xl border border-dashed border-line-input bg-white p-10 text-center">
+          <MapPin className="mx-auto mb-2 h-8 w-8 text-ink-muted" />
+          <p className="text-sm font-semibold text-ink">
             No places or events added in {trip.origin} yet
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-ink-3">
             Click &quot;Add Place / Event&quot; above to build your city itinerary.
           </p>
         </div>
@@ -1408,7 +1408,7 @@ export default function RoutePlanner({
           >
             <div className="space-y-2">
               {!isClosed && stops.length > 1 && (
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-ink-muted">
                   Tip: Drag any card by its handle to reorder.
                 </p>
               )}
@@ -1450,23 +1450,23 @@ export default function RoutePlanner({
                     {(handleProps) => (
                       <div>
                         {/* Stop / Place Card */}
-                        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-200">
+                        <div className="rounded-2xl border border-line bg-white p-4 shadow-sm transition hover:border-forest/20">
                   {isEditing ? (
                     isSingleCityTrip ? (
                       <div className="space-y-3">
                         <div className="grid gap-3 sm:grid-cols-3">
                           <div>
-                            <label className="mb-1 block text-xs font-medium text-slate-500">
+                            <label className="mb-1 block text-xs font-medium text-ink-3">
                               Place / Event Name
                             </label>
                             <input
                               value={editLocation}
                               onChange={(e) => setEditLocation(e.target.value)}
-                              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                              className="w-full rounded-lg border border-line px-3 py-2 text-sm"
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs font-medium text-slate-500">
+                            <label className="mb-1 block text-xs font-medium text-ink-3">
                               Date
                             </label>
                             <input
@@ -1475,43 +1475,43 @@ export default function RoutePlanner({
                               max={hasEndDate ? trip.end_date : undefined}
                               value={editArrivalDate}
                               onChange={(e) => setEditArrivalDate(e.target.value)}
-                              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                              className="w-full rounded-lg border border-line px-3 py-2 text-sm"
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs font-medium text-slate-500">
+                            <label className="mb-1 block text-xs font-medium text-ink-3">
                               Time / Duration
                             </label>
                             <input
                               value={editTimeSlot}
                               onChange={(e) => setEditTimeSlot(e.target.value)}
                               placeholder="e.g., 4:00 PM - 7:00 PM"
-                              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                              className="w-full rounded-lg border border-line px-3 py-2 text-sm"
                             />
                           </div>
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-slate-500">
+                          <label className="mb-1 block text-xs font-medium text-ink-3">
                             Notes
                           </label>
                           <input
                             value={editNotes}
                             onChange={(e) => setEditNotes(e.target.value)}
-                            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                            className="w-full rounded-lg border border-line px-3 py-2 text-sm"
                           />
                         </div>
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => setEditingId(null)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600"
+                            className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-3"
                           >
                             <X className="h-3.5 w-3.5" /> Cancel
                           </button>
                           <button
                             type="button"
                             onClick={() => saveEdit(stop.id, false, false)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white"
+                            className="inline-flex items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white"
                           >
                             <Check className="h-3.5 w-3.5" /> Save
                           </button>
@@ -1521,23 +1521,23 @@ export default function RoutePlanner({
                       <div className="space-y-3">
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div>
-                            <label className="mb-1 block text-xs font-medium text-slate-500">
+                            <label className="mb-1 block text-xs font-medium text-ink-3">
                               Location Name
                             </label>
                             <CityAutocomplete
                               value={editLocation}
                               onChange={setEditLocation}
                               placeholder="City name"
-                              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                              className="w-full rounded-lg border border-line px-3 py-2 text-sm"
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs font-medium text-slate-500">
+                            <label className="mb-1 block text-xs font-medium text-ink-3">
                               {isFirst || (isLast && stops.length > 1)
                                 ? 'Role'
                                 : 'Calculated Stay Duration'}
                             </label>
-                            <div className="flex h-[38px] items-center rounded-lg border border-slate-100 bg-slate-50 px-3 text-sm font-medium text-slate-700">
+                            <div className="flex h-[38px] items-center rounded-lg border border-line bg-surface-muted px-3 text-sm font-medium text-ink-2">
                               {isFirst
                                 ? 'Origin (Trip Start)'
                                 : isLast && stops.length > 1
@@ -1553,19 +1553,19 @@ export default function RoutePlanner({
                         </div>
                         {isFirst ? (
                           <div>
-                            <label className="mb-1 block text-xs font-medium text-slate-500">
+                            <label className="mb-1 block text-xs font-medium text-ink-3">
                               Trip Start
                             </label>
                             <input
                               type="date"
                               value={editArrivalDate}
                               onChange={(e) => setEditArrivalDate(e.target.value)}
-                              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm sm:max-w-xs"
+                              className="w-full rounded-lg border border-line px-3 py-2 text-sm sm:max-w-xs"
                             />
                           </div>
                         ) : isLast && stops.length > 1 ? (
                           <div>
-                            <label className="mb-1 block text-xs font-medium text-slate-500">
+                            <label className="mb-1 block text-xs font-medium text-ink-3">
                               Trip End
                             </label>
                             <input
@@ -1573,13 +1573,13 @@ export default function RoutePlanner({
                               min={trip.start_date}
                               value={editArrivalDate}
                               onChange={(e) => setEditArrivalDate(e.target.value)}
-                              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm sm:max-w-xs"
+                              className="w-full rounded-lg border border-line px-3 py-2 text-sm sm:max-w-xs"
                             />
                           </div>
                         ) : (
                           <div className="grid gap-3 sm:grid-cols-2">
                             <div>
-                              <label className="mb-1 block text-xs font-medium text-slate-500">
+                              <label className="mb-1 block text-xs font-medium text-ink-3">
                                 Arrival Date
                               </label>
                               <input
@@ -1603,11 +1603,11 @@ export default function RoutePlanner({
                                     setEditDepartureDate(nextMax);
                                   }
                                 }}
-                                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                                className="w-full rounded-lg border border-line px-3 py-2 text-sm"
                               />
                             </div>
                             <div>
-                              <label className="mb-1 block text-xs font-medium text-slate-500">
+                              <label className="mb-1 block text-xs font-medium text-ink-3">
                                 Departure Date
                               </label>
                               <input
@@ -1616,33 +1616,33 @@ export default function RoutePlanner({
                                 max={editMaxDeparture}
                                 value={editDepartureDate}
                                 onChange={(e) => setEditDepartureDate(e.target.value)}
-                                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                                className="w-full rounded-lg border border-line px-3 py-2 text-sm"
                               />
                             </div>
                           </div>
                         )}
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-slate-500">
+                          <label className="mb-1 block text-xs font-medium text-ink-3">
                             Notes
                           </label>
                           <input
                             value={editNotes}
                             onChange={(e) => setEditNotes(e.target.value)}
-                            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                            className="w-full rounded-lg border border-line px-3 py-2 text-sm"
                           />
                         </div>
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => setEditingId(null)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600"
+                            className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink-3"
                           >
                             <X className="h-3.5 w-3.5" /> Cancel
                           </button>
                           <button
                             type="button"
                             onClick={() => saveEdit(stop.id, isFirst, isLast)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white"
+                            className="inline-flex items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white"
                           >
                             <Check className="h-3.5 w-3.5" /> Save
                           </button>
@@ -1656,7 +1656,7 @@ export default function RoutePlanner({
                           <button
                             type="button"
                             {...handleProps}
-                            className="mt-1.5 cursor-grab touch-none text-slate-300 hover:text-slate-500 active:cursor-grabbing"
+                            className="mt-1.5 cursor-grab touch-none text-ink-muted hover:text-ink-3 active:cursor-grabbing"
                             title="Drag to reorder"
                           >
                             <GripVertical className="h-4 w-4" />
@@ -1668,14 +1668,14 @@ export default function RoutePlanner({
                               ? 'bg-emerald-100 text-emerald-700'
                               : isLast
                               ? 'bg-rose-100 text-rose-700'
-                              : 'bg-indigo-100 text-indigo-700'
+                              : 'bg-forest/10 text-forest'
                           }`}
                         >
                           {idx + 1}
                         </div>
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <h4 className="text-base font-bold text-slate-900">
+                            <h4 className="text-base font-bold text-ink">
                               {stop.location_name}
                             </h4>
                             {isFirst && (
@@ -1691,7 +1691,7 @@ export default function RoutePlanner({
                             {stop.duration_text &&
                               stop.duration_text !== 'Origin' &&
                               stop.duration_text !== 'Destination' && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-3">
                                   <Clock className="h-3 w-3" /> {stop.duration_text}
                                 </span>
                               )}
@@ -1699,12 +1699,12 @@ export default function RoutePlanner({
 
                           {isSingleCityTrip ? (
                             stop.arrival_at && (
-                              <p className="mt-1 text-xs text-slate-500">
+                              <p className="mt-1 text-xs text-ink-3">
                                 Date: {stop.arrival_at.slice(0, 10)}
                               </p>
                             )
                           ) : isFirst ? (
-                            <p className="mt-1 text-xs text-slate-500">
+                            <p className="mt-1 text-xs text-ink-3">
                               Trip Start:{' '}
                               {(
                                 stop.departure_at ||
@@ -1713,7 +1713,7 @@ export default function RoutePlanner({
                               ).slice(0, 10)}
                             </p>
                           ) : isLast && stops.length > 1 ? (
-                            <p className="mt-1 text-xs text-slate-500">
+                            <p className="mt-1 text-xs text-ink-3">
                               Trip End:{' '}
                               {stop.arrival_at || stop.departure_at
                                 ? (stop.arrival_at || stop.departure_at || '').slice(0, 10)
@@ -1721,7 +1721,7 @@ export default function RoutePlanner({
                             </p>
                           ) : (
                             (stop.arrival_at || stop.departure_at) && (
-                              <p className="mt-1 text-xs text-slate-500">
+                              <p className="mt-1 text-xs text-ink-3">
                                 {stop.arrival_at &&
                                   `Arrival: ${stop.arrival_at.slice(0, 10)}`}
                                 {stop.arrival_at && stop.departure_at && ' • '}
@@ -1732,7 +1732,7 @@ export default function RoutePlanner({
                           )}
 
                           {stop.notes && (
-                            <p className="mt-1.5 text-xs text-slate-600">
+                            <p className="mt-1.5 text-xs text-ink-3">
                               {stop.notes}
                             </p>
                           )}
@@ -1742,14 +1742,14 @@ export default function RoutePlanner({
                                 {stop.events?.slice(0, 3).map((ev) => (
                                   <span
                                     key={ev.id}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700"
+                                    className="inline-flex items-center gap-1 rounded-lg bg-forest/10 px-2 py-0.5 text-[11px] font-medium text-forest"
                                   >
                                     <Sparkles className="h-2.5 w-2.5" />
                                     {ev.title}
                                   </span>
                                 ))}
                                 {eventCount > 3 && (
-                                  <span className="text-[11px] font-medium text-slate-400">
+                                  <span className="text-[11px] font-medium text-ink-muted">
                                     +{eventCount - 3} more
                                   </span>
                                 )}
@@ -1763,7 +1763,7 @@ export default function RoutePlanner({
                           <button
                             type="button"
                             onClick={() => setFocusedStopId(stop.id)}
-                            className="mr-1 inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                            className="mr-1 inline-flex items-center gap-1 rounded-lg border border-forest/20 bg-forest/10 px-2.5 py-1.5 text-xs font-semibold text-forest hover:bg-forest/10"
                           >
                             <Sparkles className="h-3.5 w-3.5" />
                             Plan Events{eventCount > 0 ? ` (${eventCount})` : ''}
@@ -1776,7 +1776,7 @@ export default function RoutePlanner({
                               onClick={() => handleMove(idx, -1)}
                               disabled={idx === 0 || saving}
                               title="Move up"
-                              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                              className="rounded-lg p-1.5 text-ink-3 hover:bg-surface-muted disabled:opacity-30"
                             >
                               <ArrowUp className="h-4 w-4" />
                             </button>
@@ -1785,7 +1785,7 @@ export default function RoutePlanner({
                               onClick={() => handleMove(idx, 1)}
                               disabled={isLastItem || saving}
                               title="Move down"
-                              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+                              className="rounded-lg p-1.5 text-ink-3 hover:bg-surface-muted disabled:opacity-30"
                             >
                               <ArrowDown className="h-4 w-4" />
                             </button>
@@ -1793,7 +1793,7 @@ export default function RoutePlanner({
                               type="button"
                               onClick={() => startEdit(stop, isFirst, isLast)}
                               title="Edit"
-                              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                              className="rounded-lg p-1.5 text-ink-3 hover:bg-surface-muted"
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
@@ -1817,9 +1817,9 @@ export default function RoutePlanner({
 
                 {/* Connector & Travel Mode Selector between consecutive stops/places */}
                 {!isLastItem && (
-                  <div className="ml-7 flex flex-wrap items-center justify-between gap-2 border-l-2 border-dashed border-indigo-200 py-2.5 pl-5">
+                  <div className="ml-7 flex flex-wrap items-center justify-between gap-2 border-l-2 border-dashed border-forest/20 py-2.5 pl-5">
                     <div className="flex items-center gap-2">
-                      <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                      <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-forest/10 text-forest">
                         <ModeIcon className="h-4 w-4" />
                       </div>
                       <select
@@ -1828,7 +1828,7 @@ export default function RoutePlanner({
                         onChange={(e) =>
                           handleModeChange(stop.id, e.target.value as TravelMode)
                         }
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none disabled:opacity-60"
+                        className="rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-semibold text-ink-2 focus:border-accent focus:outline-none disabled:opacity-60"
                       >
                         {TRAVEL_MODES.map((m) => (
                           <option key={m.value} value={m.value}>
@@ -1842,7 +1842,7 @@ export default function RoutePlanner({
                       <button
                         type="button"
                         onClick={() => openAddStopForm(idx + 1)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-dashed border-indigo-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-dashed border-forest/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-forest hover:bg-forest/10"
                       >
                         <MapPin className="h-3 w-3" />{' '}
                         {isSingleCityTrip

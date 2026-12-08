@@ -558,7 +558,7 @@ export default function CityAutocomplete({
       />
 
       {open && visibleOptions.length > 0 && (
-        <ul className="absolute left-0 right-0 z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+        <ul className="absolute left-0 right-0 z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border border-line bg-white py-1 shadow-lg">
           {visibleOptions.map((opt, idx) => (
             <li key={`${opt.name}-${opt.subtitle}-${idx}`}>
               <button
@@ -569,17 +569,17 @@ export default function CityAutocomplete({
                 }}
                 className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs transition ${
                   idx === activeIndex
-                    ? 'bg-indigo-50 text-indigo-700'
-                    : 'text-slate-700 hover:bg-slate-50'
+                    ? 'bg-forest/10 text-forest'
+                    : 'text-ink-2 hover:bg-surface-muted'
                 }`}
               >
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-forest" />
                 <div className="min-w-0">
-                  <span className="block truncate font-semibold text-slate-900">
+                  <span className="block truncate font-semibold text-ink">
                     {opt.name}
                   </span>
                   {opt.subtitle && (
-                    <span className="block truncate text-[11px] text-slate-500">
+                    <span className="block truncate text-[11px] text-ink-3">
                       {opt.subtitle}
                     </span>
                   )}

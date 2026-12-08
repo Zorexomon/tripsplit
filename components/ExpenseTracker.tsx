@@ -36,12 +36,12 @@ interface ExpenseTrackerProps {
 }
 
 const CATEGORIES: Array<{ value: ExpenseCategory; label: string; color: string }> = [
-  { value: 'stay', label: 'Stay / Hotel', color: 'bg-purple-100 text-purple-700' },
-  { value: 'food', label: 'Food & Drinks', color: 'bg-amber-100 text-amber-700' },
-  { value: 'transport', label: 'Transport', color: 'bg-sky-100 text-sky-700' },
-  { value: 'activities', label: 'Activities', color: 'bg-emerald-100 text-emerald-700' },
-  { value: 'shopping', label: 'Shopping', color: 'bg-pink-100 text-pink-700' },
-  { value: 'other', label: 'Other', color: 'bg-slate-100 text-slate-700' },
+  { value: 'stay', label: 'Stay / Hotel', color: 'bg-forest/10 text-forest' },
+  { value: 'food', label: 'Food & Drinks', color: 'bg-accent/10 text-accent-hover' },
+  { value: 'transport', label: 'Transport', color: 'bg-amber-100 text-amber-800' },
+  { value: 'activities', label: 'Activities', color: 'bg-teal-100 text-teal-800' },
+  { value: 'shopping', label: 'Shopping', color: 'bg-line text-ink-2' },
+  { value: 'other', label: 'Other', color: 'bg-surface-muted text-ink-2' },
 ];
 
 export default function ExpenseTracker({
@@ -196,23 +196,23 @@ export default function ExpenseTracker({
   return (
     <div className="space-y-6">
       {/* Live Running Balances */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-line bg-white p-5 shadow-sm">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-base font-bold text-slate-900">Live Net Balances</h3>
-            <p className="text-xs text-slate-500">
+            <h3 className="text-base font-bold text-ink">Live Net Balances</h3>
+            <p className="text-xs text-ink-3">
               Running balance after {expenses.length} expense{expenses.length === 1 ? '' : 's'}
             </p>
           </div>
           {!isClosed ? (
             <button
               onClick={openAddModal}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-accent"
             >
               <Plus className="h-4 w-4" /> Add Expense
             </button>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+            <span className="inline-flex items-center gap-1 rounded-full bg-surface-muted px-3 py-1 text-xs font-semibold text-ink-3">
               <Lock className="h-3.5 w-3.5" /> Trip Closed
             </span>
           )}
@@ -227,26 +227,26 @@ export default function ExpenseTracker({
                 key={b.memberId}
                 className={`rounded-xl border p-3.5 ${
                   isPositive
-                    ? 'border-emerald-200 bg-emerald-50/60'
+                    ? 'border-owed/30 bg-owed/10'
                     : isNegative
-                    ? 'border-rose-200 bg-rose-50/60'
-                    : 'border-slate-200 bg-slate-50'
+                    ? 'border-owes/30 bg-owes/10'
+                    : 'border-line bg-surface-muted'
                 }`}
               >
-                <p className="text-xs font-semibold text-slate-600">{b.displayName}</p>
+                <p className="text-xs font-semibold text-ink-3">{b.displayName}</p>
                 <p
-                  className={`mt-1 text-lg font-extrabold ${
+                  className={`mt-1 text-lg font-semibold ${
                     isPositive
-                      ? 'text-emerald-700'
+                      ? 'text-owed'
                       : isNegative
-                      ? 'text-rose-700'
-                      : 'text-slate-700'
+                      ? 'text-owes'
+                      : 'text-ink-2'
                   }`}
                 >
                   {isPositive ? '+' : ''}
                   {formatCurrency(b.netBalanceCents, trip.base_currency)}
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
+                <p className="mt-0.5 text-[11px] text-ink-3">
                   {isPositive
                     ? 'Owed to them'
                     : isNegative
@@ -260,23 +260,23 @@ export default function ExpenseTracker({
       </div>
 
       {/* Expense List */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-line bg-white p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-2">
-          <Receipt className="h-5 w-5 text-indigo-600" />
-          <h3 className="text-base font-bold text-slate-900">
+          <Receipt className="h-5 w-5 text-forest" />
+          <h3 className="text-base font-bold text-ink">
             Expenses ({expenses.length})
           </h3>
         </div>
 
         {expenses.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center">
-            <p className="text-sm font-medium text-slate-600">No expenses recorded yet.</p>
-            <p className="mt-1 text-xs text-slate-400">
+          <div className="rounded-xl border border-dashed border-line py-10 text-center">
+            <p className="text-sm font-medium text-ink-3">No expenses recorded yet.</p>
+            <p className="mt-1 text-xs text-ink-muted">
               Click &ldquo;Add Expense&rdquo; to log a shared cost or upfront booking.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-line">
             {expenses.map((exp) => {
               const cat =
                 CATEGORIES.find((c) => c.value === exp.category) ?? CATEGORIES[5];
@@ -287,7 +287,7 @@ export default function ExpenseTracker({
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-slate-900">
+                      <span className="text-sm font-bold text-ink">
                         {exp.title}
                       </span>
                       <span
@@ -296,14 +296,14 @@ export default function ExpenseTracker({
                         {cat.label}
                       </span>
                       {exp.is_fixed_cost && (
-                        <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                        <span className="rounded-full bg-forest/10 px-2 py-0.5 text-[11px] font-semibold text-forest">
                           Upfront / Fixed
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-ink-3">
                       {exp.expense_date} • Paid by{' '}
-                      <span className="font-semibold text-slate-700">
+                      <span className="font-semibold text-ink-2">
                         {memberName(exp.paid_by_member_id)}
                       </span>{' '}
                       • Split ({exp.split_type}) among{' '}
@@ -312,13 +312,13 @@ export default function ExpenseTracker({
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <span className="text-base font-extrabold text-slate-900">
+                    <span className="text-base font-semibold text-ink">
                       {formatCurrency(exp.amount_cents, trip.base_currency)}
                     </span>
                     {!isClosed && (
                       <button
                         onClick={() => handleDelete(exp.id)}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        className="rounded-lg p-1.5 text-ink-muted hover:bg-owes/10 hover:text-owes"
                         title="Delete expense"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -334,24 +334,24 @@ export default function ExpenseTracker({
 
       {/* Add Expense Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 backdrop-blur-sm">
           <form
             onSubmit={handleSubmit}
             className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
           >
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900">Add Expense</h3>
+              <h3 className="text-lg font-bold text-ink">Add Expense</h3>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1 text-ink-muted hover:bg-surface-muted"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {formError && (
-              <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+              <div className="mb-4 flex items-start gap-2 rounded-xl border border-owes/30 bg-owes/10 p-3 text-xs text-owes">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{formError}</span>
               </div>
@@ -359,7 +359,7 @@ export default function ExpenseTracker({
 
             <div className="space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                <label className="mb-1 block text-xs font-semibold text-ink-3">
                   Title
                 </label>
                 <input
@@ -367,13 +367,13 @@ export default function ExpenseTracker({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g., Jaipur Dinner"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-line px-3 py-2 text-sm focus:border-accent focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  <label className="mb-1 block text-xs font-semibold text-ink-3">
                     Amount ({trip.base_currency})
                   </label>
                   <input
@@ -384,11 +384,11 @@ export default function ExpenseTracker({
                     value={amountInput}
                     onChange={(e) => setAmountInput(e.target.value)}
                     placeholder="2400"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-line px-3 py-2 text-sm focus:border-accent focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  <label className="mb-1 block text-xs font-semibold text-ink-3">
                     Date
                   </label>
                   <input
@@ -396,20 +396,20 @@ export default function ExpenseTracker({
                     type="date"
                     value={expenseDate}
                     onChange={(e) => handleDateChange(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-line px-3 py-2 text-sm focus:border-accent focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  <label className="mb-1 block text-xs font-semibold text-ink-3">
                     Category
                   </label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-line px-3 py-2 text-sm focus:border-accent focus:outline-none"
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c.value} value={c.value}>
@@ -419,13 +419,13 @@ export default function ExpenseTracker({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  <label className="mb-1 block text-xs font-semibold text-ink-3">
                     Paid By
                   </label>
                   <select
                     value={paidById}
                     onChange={(e) => setPaidById(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-line px-3 py-2 text-sm focus:border-accent focus:outline-none"
                   >
                     {members.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -436,29 +436,29 @@ export default function ExpenseTracker({
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+              <label className="flex items-center gap-2 text-xs font-medium text-ink-2">
                 <input
                   type="checkbox"
                   checked={isFixedCost}
                   onChange={(e) => setIsFixedCost(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                  className="h-4 w-4 rounded border-line-input text-forest"
                 />
                 Mark as upfront / fixed cost (e.g., pre-booked hotel or tickets)
               </label>
 
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <label className="text-xs font-semibold text-slate-600">
+                  <label className="text-xs font-semibold text-ink-3">
                     Split Method
                   </label>
-                  <div className="inline-flex rounded-lg border border-slate-200 p-0.5 text-xs">
+                  <div className="inline-flex rounded-lg border border-line p-0.5 text-xs">
                     <button
                       type="button"
                       onClick={() => setSplitType('equal')}
                       className={`rounded-md px-3 py-1 font-semibold ${
                         splitType === 'equal'
-                          ? 'bg-indigo-600 text-white'
-                          : 'text-slate-600'
+                          ? 'bg-accent text-white'
+                          : 'text-ink-3'
                       }`}
                     >
                       Equal Split
@@ -468,8 +468,8 @@ export default function ExpenseTracker({
                       onClick={() => setSplitType('exact')}
                       className={`rounded-md px-3 py-1 font-semibold ${
                         splitType === 'exact'
-                          ? 'bg-indigo-600 text-white'
-                          : 'text-slate-600'
+                          ? 'bg-accent text-white'
+                          : 'text-ink-3'
                       }`}
                     >
                       Exact Amounts
@@ -477,7 +477,7 @@ export default function ExpenseTracker({
                   </div>
                 </div>
 
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div className="space-y-2 rounded-xl border border-line bg-surface-muted p-3">
                   {members.map((m) => {
                     const eligible = isMemberEligibleForDate(m, expenseDate);
                     const checked = selectedIds.includes(m.id);
@@ -488,15 +488,15 @@ export default function ExpenseTracker({
                         key={m.id}
                         className="flex items-center justify-between gap-2"
                       >
-                        <label className="flex items-center gap-2 text-sm text-slate-800">
+                        <label className="flex items-center gap-2 text-sm text-ink">
                           <input
                             type="checkbox"
                             checked={checked}
                             disabled={disabled}
                             onChange={() => toggleMember(m.id)}
-                            className="h-4 w-4 rounded border-slate-300 text-indigo-600 disabled:opacity-40"
+                            className="h-4 w-4 rounded border-line-input text-forest disabled:opacity-40"
                           />
-                          <span className={!eligible ? 'text-slate-400' : ''}>
+                          <span className={!eligible ? 'text-ink-muted' : ''}>
                             {m.display_name}
                           </span>
                           {!eligible && (
@@ -522,7 +522,7 @@ export default function ExpenseTracker({
                                 [m.id]: e.target.value,
                               }))
                             }
-                            className="w-28 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-right text-sm"
+                            className="w-28 rounded-lg border border-line bg-white px-2.5 py-1 text-right text-sm"
                           />
                         )}
                       </div>
@@ -536,14 +536,14 @@ export default function ExpenseTracker({
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600"
+                className="rounded-xl border border-line px-4 py-2 text-xs font-semibold text-ink-3"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white hover:bg-accent disabled:opacity-50"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 {submitting ? 'Saving...' : 'Save Expense'}

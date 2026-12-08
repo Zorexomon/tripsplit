@@ -1,4 +1,5 @@
 import { buildDemoSplits, buildRajasthanDemoData, FullTripData, generateJoinCode } from './demo-data';
+import { getAuthSession } from './auth';
 import { getSupabaseClient, isSupabaseConfigured } from './supabase';
 import type {
   Expense,
@@ -362,18 +363,43 @@ function isLegacyDemoTrip(data: FullTripData): boolean {
   );
 }
 
-export async function listTrips(): Promise<FullTripData[]> {
+export function isTripAccessibleToUser(
+  tripData: FullTripData,
+  userEmail?: string | null
+): boolean {
+  const cleanEmail = userEmail?.trim().toLowerCase();
+  if (!cleanEmail) return false;
+  return tripData.members.some(
+    (m) => m.user_email?.trim().toLowerCase() === cleanEmail
+  );
+}
+
+export async function listTrips(userEmail?: string): Promise<FullTripData[]> {
+  const cleanEmail = (userEmail ?? getAuthSession()?.email)?.trim().toLowerCase();
+  if (!cleanEmail) return [];
+
   if (!isSupabaseConfigured) {
     const store = readLocalStore();
     return Object.values(store)
-      .filter((t) => !isLegacyDemoTrip(t))
+      .filter((t) => !isLegacyDemoTrip(t) && isTripAccessibleToUser(t, cleanEmail))
       .sort((a, b) => b.trip.created_at.localeCompare(a.trip.created_at));
   }
 
   const supabase = getSupabaseClient();
+  const { data: memberRows, error: memErr } = await supabase
+    .from('trip_members')
+    .select('trip_id')
+    .ilike('user_email', cleanEmail);
+
+  if (memErr || !memberRows || memberRows.length === 0) return [];
+
+  const tripIds = Array.from(
+    new Set(memberRows.map((r) => r.trip_id as string))
+  );
   const { data: trips, error } = await supabase
     .from('trips')
     .select('*')
+    .in('id', tripIds)
     .order('created_at', { ascending: false })
     .limit(20);
 

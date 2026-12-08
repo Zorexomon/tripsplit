@@ -171,12 +171,12 @@ export default function RouteMap({ stops }: { stops: RouteStop[] }) {
   if (stops.length === 0) return null;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
-        <span className="text-xs font-bold text-slate-800">
+    <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
+      <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+        <span className="text-xs font-bold text-ink">
           Interactive Route Map (OpenStreetMap)
         </span>
-        <span className="text-[11px] text-slate-500">
+        <span className="text-[11px] text-ink-3">
           {plottedCount}/{stops.length} stops mapped
         </span>
       </div>

@@ -32,9 +32,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${calistoga.variable} ${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-slate-50 text-slate-900">
+      <body className="min-h-full bg-paper text-ink">
         <div className="flex min-h-screen flex-col lg:flex-row">
-          <Suspense fallback={<div className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:block" />}>
+          <Suspense fallback={<div className="hidden w-64 shrink-0 border-r border-line bg-white lg:block" />}>
             <Sidebar />
           </Suspense>
           <div className="min-w-0 flex-1">{children}</div>

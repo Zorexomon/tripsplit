@@ -16,9 +16,12 @@ import {
 import {
   fetchFullTrip,
   getStoredMemberId,
+  isDemoTrip,
+  isTripAccessibleToUser,
   setStoredMemberId,
   subscribeToTrip,
 } from '@/lib/trip-store';
+import { getAuthSession } from '@/lib/auth';
 import type { FullTripData } from '@/lib/demo-data';
 import RoutePlanner from '@/components/RoutePlanner';
 import ExpenseTracker from '@/components/ExpenseTracker';
@@ -29,10 +32,10 @@ type TabKey = 'route' | 'expenses' | 'members' | 'settlement';
 
 function TripPageFallback() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50">
+    <div className="flex min-h-screen items-center justify-center bg-paper">
       <div className="text-center">
-        <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
-        <p className="text-sm font-medium text-slate-600">Loading trip workspace...</p>
+        <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-forest border-t-transparent" />
+        <p className="text-sm font-medium text-ink-3">Loading trip workspace...</p>
       </div>
     </div>
   );
@@ -62,38 +65,57 @@ function TripPageContent() {
     router.replace(`/trip/${tripId}?tab=${nextTab}`, { scroll: false });
   }
 
-  const loadTrip = useCallback(async () => {
-    const res = await fetchFullTrip(tripId);
-    setData(res);
-    setLoading(false);
-    if (res) {
+  const applyLoadedTrip = useCallback(
+    (res: FullTripData | null) => {
+      if (!res) {
+        setData(null);
+        setLoading(false);
+        return;
+      }
+
+      const session = getAuthSession();
+      if (
+        !isDemoTrip(tripId) &&
+        res.trip.visibility !== 'public' &&
+        !isTripAccessibleToUser(res, session?.email)
+      ) {
+        setData(null);
+        setLoading(false);
+        return;
+      }
+
+      setData(res);
+      setLoading(false);
+
+      const sessionEmail = session?.email?.trim().toLowerCase();
+      const emailMember = sessionEmail
+        ? res.members.find(
+            (m) => m.user_email?.trim().toLowerCase() === sessionEmail
+          )
+        : undefined;
       const stored = getStoredMemberId(tripId);
-      const valid = res.members.find((m) => m.id === stored);
+      const valid = emailMember ?? res.members.find((m) => m.id === stored);
       if (valid) {
         setCurrentMemberId(valid.id);
+        setStoredMemberId(tripId, valid.id);
       } else if (res.members.length > 0) {
         setCurrentMemberId(res.members[0].id);
         setStoredMemberId(tripId, res.members[0].id);
       }
-    }
-  }, [tripId]);
+    },
+    [tripId]
+  );
+
+  const loadTrip = useCallback(async () => {
+    const res = await fetchFullTrip(tripId);
+    applyLoadedTrip(res);
+  }, [tripId, applyLoadedTrip]);
 
   useEffect(() => {
     let cancelled = false;
     fetchFullTrip(tripId).then((res) => {
       if (cancelled) return;
-      setData(res);
-      setLoading(false);
-      if (res) {
-        const stored = getStoredMemberId(tripId);
-        const valid = res.members.find((m) => m.id === stored);
-        if (valid) {
-          setCurrentMemberId(valid.id);
-        } else if (res.members.length > 0) {
-          setCurrentMemberId(res.members[0].id);
-          setStoredMemberId(tripId, res.members[0].id);
-        }
-      }
+      applyLoadedTrip(res);
     });
     const unsub = subscribeToTrip(tripId, () => {
       loadTrip();
@@ -102,14 +124,14 @@ function TripPageContent() {
       cancelled = true;
       unsub();
     };
-  }, [tripId, loadTrip]);
+  }, [tripId, loadTrip, applyLoadedTrip]);
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex min-h-screen items-center justify-center bg-paper">
         <div className="text-center">
-          <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
-          <p className="text-sm font-medium text-slate-600">Loading trip workspace...</p>
+          <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-forest border-t-transparent" />
+          <p className="text-sm font-medium text-ink-3">Loading trip workspace...</p>
         </div>
       </div>
     );
@@ -117,14 +139,14 @@ function TripPageContent() {
 
   if (!data) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 p-4 text-center">
-        <h1 className="text-xl font-bold text-slate-900">Trip Not Found</h1>
-        <p className="mt-1 text-sm text-slate-500">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-paper p-4 text-center">
+        <h1 className="font-display text-2xl text-ink">Trip Not Found</h1>
+        <p className="mt-1 text-sm text-ink-3">
           This trip may have been deleted or belongs to another browser session in local mode.
         </p>
         <Link
           href="/"
-          className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white"
+          className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white"
         >
           <ArrowLeft className="h-4 w-4" /> Back to Home
         </Link>
@@ -148,38 +170,38 @@ function TripPageContent() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-paper text-ink">
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur-md">
         <div className="mx-auto max-w-6xl px-4 py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <Link
                 href="/"
-                className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm hover:bg-indigo-500"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest text-white shadow-sm hover:bg-forest-hover"
                 title="Back to Home"
               >
                 <Compass className="h-5 w-5" />
               </Link>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
+                  <h1 className="font-display text-2xl tracking-tight text-ink">
                     {trip.name}
                   </h1>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
                       trip.status === 'closed'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-indigo-100 text-indigo-700'
+                        ? 'bg-owed/10 text-owed'
+                        : 'bg-forest/10 text-forest'
                     }`}
                   >
                     {trip.status}
                   </span>
-                  <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-bold text-slate-700">
+                  <span className="rounded-md bg-surface-muted px-2 py-0.5 font-mono text-xs font-semibold text-ink-2">
                     Code: {trip.join_code}
                   </span>
                 </div>
-                <p className="flex items-center gap-1.5 text-xs text-slate-500">
+                <p className="flex items-center gap-1.5 text-xs text-ink-3">
                   <span>
                     {trip.origin} → {trip.destination}
                   </span>
@@ -194,7 +216,7 @@ function TripPageContent() {
 
             <button
               onClick={loadTrip}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink-3 hover:bg-surface-muted"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Sync
             </button>
@@ -211,8 +233,8 @@ function TripPageContent() {
                   onClick={() => handleTabChange(t.key)}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                     active
-                      ? 'bg-indigo-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:bg-slate-100'
+                      ? 'bg-forest text-white shadow-sm'
+                      : 'text-ink-3 hover:bg-surface-muted'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
