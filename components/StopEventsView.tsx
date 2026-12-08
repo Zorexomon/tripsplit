@@ -102,7 +102,7 @@ function GuideChoiceRow({
         onBlur={() => setHovered(false)}
         className="cursor-help underline decoration-dotted decoration-line-input underline-offset-2"
       >
-        â€¢ {label}
+        • {label}
       </span>
       {!isClosed && (
         <button
@@ -300,11 +300,11 @@ export default function StopEventsView({
             Back to Multi-City Route
           </button>
           <h3 className="text-lg font-bold text-ink">
-            {stop.location_name} â€” City Events &amp; Places
+            {stop.location_name} — City Events &amp; Places
           </h3>
           <p className="text-xs text-ink-3">
-            Single-city mode for {stop.location_name} â€¢ {events.length} event
-            {events.length === 1 ? '' : 's'} planned â€¢ Available dates: {minDate}
+            Single-city mode for {stop.location_name} • {events.length} event
+            {events.length === 1 ? '' : 's'} planned • Available dates: {minDate}
             {maxDate ? ` to ${maxDate}` : ''}
           </p>
         </div>
@@ -358,7 +358,7 @@ export default function StopEventsView({
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 text-xs shadow-sm">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-bold text-emerald-950">
-              AI Travel &amp; Food Guide â€” {stop.location_name}
+              AI Travel &amp; Food Guide — {stop.location_name}
             </span>
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
@@ -583,7 +583,7 @@ export default function StopEventsView({
                       {(ev.date || ev.time) && (
                         <p className="mt-0.5 text-xs text-ink-3">
                           {ev.date}
-                          {ev.date && ev.time && ' â€¢ '}
+                          {ev.date && ev.time && ' • '}
                           {ev.time}
                         </p>
                       )}

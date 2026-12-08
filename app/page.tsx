@@ -42,23 +42,23 @@ import AuthenticatedHome from '@/components/AuthenticatedHome';
 const ROUTE_STOPS = [
   {
     city: 'Jaipur',
-    summary: '4 friends Â· Stay & cab booked',
-    transfer: 'Riya â†’ Arjun',
-    amount: 'â‚¹1,420',
+    summary: '4 friends · Stay & cab booked',
+    transfer: 'Riya → Arjun',
+    amount: '₹1,420',
     note: 'Everyone arrived together, so the hotel and cab were split equally.',
   },
   {
     city: 'Jodhpur',
-    summary: '5 friends Â· Meera joined here',
-    transfer: 'Kabir â†’ Riya',
-    amount: 'â‚¹960',
+    summary: '5 friends · Meera joined here',
+    transfer: 'Kabir → Riya',
+    amount: '₹960',
     note: 'Meera only shares meals and fort tickets from Jodhpur onward.',
   },
   {
     city: 'Udaipur',
-    summary: 'Final stop Â· All settled',
+    summary: 'Final stop · All settled',
     transfer: '2 quick payments total',
-    amount: 'â‚¹0 left',
+    amount: '₹0 left',
     note: 'Instead of 9 messy IOUs, everyone squares up in just two transfers.',
   },
 ];
@@ -269,7 +269,7 @@ function LoginPitchView({
           onClick={jumpToLogin}
           className="cursor-pointer rounded-full border border-[#D6CEC2] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#EA580C] hover:text-[#EA580C] lg:hidden"
         >
-          Login / Sign Up â†’
+          Login / Sign Up →
         </button>
       </header>
 
@@ -284,7 +284,7 @@ function LoginPitchView({
             </h1>
 
             <p className="max-w-lg text-base leading-relaxed text-[#57534E]">
-              Keep your route, shared bills, and final paybacks in one placeâ€”so nobody spends the ride home sorting through chat threads.
+              Keep your route, shared bills, and final paybacks in one place—so nobody spends the ride home sorting through chat threads.
             </p>
 
             {/* Straight Dotted City Route */}
@@ -449,7 +449,7 @@ function LoginPitchView({
                     autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                    placeholder="••••••••"
                     className="min-h-[44px] w-full rounded-xl border border-[#D6CEC2] bg-[#FAF7F2] px-3.5 py-2.5 pr-11 text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus:border-[#EA580C] focus:outline-none"
                   />
                   <button
@@ -576,8 +576,8 @@ function LoginPitchView({
                   </h3>
                   <p className="text-sm leading-relaxed text-[#57534E]">
                     {lateJoiner
-                      ? 'Meera joined in Jodhpurâ€”she automatically skips the first two hotel nights and owes â‚¹1,180 instead of â‚¹2,450.'
-                      : 'Since Meera was there from the start in Jaipur, she shares every stay and ride equally (â‚¹2,450).'}
+                      ? 'Meera joined in Jodhpur—she automatically skips the first two hotel nights and owes ₹1,180 instead of ₹2,450.'
+                      : 'Since Meera was there from the start in Jaipur, she shares every stay and ride equally (₹2,450).'}
                   </p>
                 </div>
                 <div className="order-2 md:order-1">
@@ -651,7 +651,7 @@ function LoginPitchView({
               Ready to plan your next group trip?
             </p>
             <p className="mt-1 text-xs text-[#FAF7F2]/80">
-              Jump straight into the 6-day Rajasthan Circuit demoâ€”no account required.
+              Jump straight into the 6-day Rajasthan Circuit demo—no account required.
             </p>
           </div>
           <button

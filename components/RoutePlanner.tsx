@@ -544,7 +544,7 @@ export default function RoutePlanner({
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-bold text-ink">
               {isSingleCityTrip
-                ? `City Itinerary â€” ${trip.origin} (${stops.length} place${
+                ? `City Itinerary — ${trip.origin} (${stops.length} place${
                     stops.length === 1 ? '' : 's'
                   })`
                 : `Multi-Stop Route (${stops.length} stop${
@@ -557,7 +557,7 @@ export default function RoutePlanner({
           </div>
           <p className="text-xs text-ink-3">
             {stops.length > 0
-              ? stops.map((s) => s.location_name).join(' â†’ ')
+              ? stops.map((s) => s.location_name).join(' → ')
               : isSingleCityTrip
               ? `Add places, sights, or events to visit in ${trip.origin}`
               : ''}
@@ -566,8 +566,8 @@ export default function RoutePlanner({
             <span className="inline-flex items-center gap-1 rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-ink-2">
               <Calendar className="h-3 w-3 text-forest" />
               {hasEndDate
-                ? `${trip.start_date} â†’ ${effectiveEndDate} (${totalTripNights} nights / ${totalTripNights + 1} days)`
-                : `Starts ${trip.start_date} â€¢ End date not set yet`}
+                ? `${trip.start_date} → ${effectiveEndDate} (${totalTripNights} nights / ${totalTripNights + 1} days)`
+                : `Starts ${trip.start_date} • End date not set yet`}
             </span>
             {!isSingleCityTrip &&
               (hasEndDate ? (
@@ -646,7 +646,7 @@ export default function RoutePlanner({
                     {availableNightsLeft === 1 ? '' : 's'} ({availableDaysLeft}{' '}
                     day{availableDaysLeft === 1 ? '' : 's'})
                   </strong>{' '}
-                  â€” calendar only allows dates within the remaining trip window.
+                  — calendar only allows dates within the remaining trip window.
                 </p>
               )}
             </div>
@@ -1159,7 +1159,7 @@ export default function RoutePlanner({
                               <p className="mt-1 text-xs text-ink-3">
                                 {stop.arrival_at &&
                                   `Arrival: ${stop.arrival_at.slice(0, 10)}`}
-                                {stop.arrival_at && stop.departure_at && ' â€¢ '}
+                                {stop.arrival_at && stop.departure_at && ' • '}
                                 {stop.departure_at &&
                                   `Departure: ${stop.departure_at.slice(0, 10)}`}
                               </p>

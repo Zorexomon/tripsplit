@@ -143,7 +143,7 @@ export default function AuthenticatedHome({ session }: { session: AuthSession })
           </h2>
           {trips.length > 0 && (
             <span className="text-xs font-medium text-ink-3">
-              {activeTrips.length} Active â€¢ {previousTrips.length} Previous
+              {activeTrips.length} Active • {previousTrips.length} Previous
             </span>
           )}
         </div>
@@ -193,7 +193,7 @@ export default function AuthenticatedHome({ session }: { session: AuthSession })
 
                     <p className="mt-1.5 flex items-center gap-1.5 text-xs text-ink-3">
                       <MapPin className="h-3.5 w-3.5 text-forest" />
-                      {trip.origin} â†’ {trip.destination} ({stops.length} stops)
+                      {trip.origin} → {trip.destination} ({stops.length} stops)
                     </p>
 
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-3">
@@ -373,7 +373,7 @@ export default function AuthenticatedHome({ session }: { session: AuthSession })
                   onChange={(e) => setCurrency(e.target.value)}
                   className="w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-ink focus:border-accent focus:outline-none"
                 >
-                  <option value="INR">INR (â‚¹)</option>
+                  <option value="INR">INR (₹)</option>
                   <option value="USD">USD ($)</option>
                   <option value="EUR">EUR (â‚¬)</option>
                   <option value="GBP">GBP (Â£)</option>
@@ -483,7 +483,7 @@ export default function AuthenticatedHome({ session }: { session: AuthSession })
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-ink-2">
-                  Join Date (Optional â€” defaults to today)
+                  Join Date (Optional — defaults to today)
                 </label>
                 <input
                   type="date"
