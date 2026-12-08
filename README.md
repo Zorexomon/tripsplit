@@ -105,3 +105,36 @@ Collaborative Group Trip Planner with Multi-Stop Routes and Smart Expense Settle
 1. **Exact Rounding (`splitEqually`):** All monetary values are stored in integer minor units (`amount_cents`). Equal splits compute `base = Math.floor(total / n)` and distribute `total % n` remainder cents (`+1` each) deterministically so splits always sum to the exact expense total.
 2. **Late-Joiner & Early-Leaver Rule (`isMemberEligibleForDate`):** A member is auto-selected for an expense on `expense_date` only if `joined_at <= expense_date` and (`left_at` is null or `left_at >= expense_date`). Admins can explicitly override this for upfront fixed costs.
 3. **Minimised Debt Settlement (`simplifyDebts`):** Each member's net balance is `totalPaid - totalConsumed`. Creditors and debtors are sorted descending and greedily matched (`min(debt, credit)`), eliminating circular debts and minimising the number of transactions.
+
+## Screenshots
+
+### Landing & Editorial Journey
+| Landing & Login | Editorial Journey & Route Spine |
+| --- | --- |
+| ![Landing Page](docs/screenshots/landing-hero.jpg) | ![Editorial Journey](docs/screenshots/landing-journey.jpg) |
+
+### Dashboard & Multi-Stop Route Map
+| Home Dashboard | Multi-Stop Route Planner & Leaflet Map |
+| --- | --- |
+| ![Home Dashboard](docs/screenshots/home-dashboard.png) | ![Route Planner & Map](docs/screenshots/route-map.jpg) |
+
+### Expenses, Settlements & Analytics
+| Expenses & Live Net Balances | Admin Close Trip & Public Toggle |
+| --- | --- |
+| ![Expenses & Balances](docs/screenshots/expenses-balances.png) | ![Admin Close Trip](docs/screenshots/admin-close-trip.png) |
+
+| Minimised Settlement Plan | Category-Wise & Day-Wise Analytics |
+| --- | --- |
+| ![Settlement Plan](docs/screenshots/settlement-plan.png) | ![Analytics Charts](docs/screenshots/analytics-charts.png) |
+
+### Socials, Join Requests & Member Controls
+| Socials & Public Trips | Global Admin Join Request Toast |
+| --- | --- |
+| ![Socials Public Trips](docs/screenshots/socials-public-trips.png) | ![Admin Join Request Toast](docs/screenshots/admin-join-notification.png) |
+
+| Members (Non-Admin Self-Leave) | Members (Admin Controls) |
+| --- | --- |
+| ![Members Self-Leave](docs/screenshots/members-self-leave.png) | ![Members Admin Controls](docs/screenshots/members-admin.png) |
+
+### Mobile Responsive View
+![Mobile Home Dashboard](docs/screenshots/mobile-home.jpg)
