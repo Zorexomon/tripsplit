@@ -1,28 +1,23 @@
 # TripSplit Visual Assets
 
-Inventory of all raster images and inline SVG illustrations used on the TripSplit login screen.
+Inventory of all raster images and inline SVG illustrations used on the TripSplit login/landing page.
 
-## Raster Images (`public/images/`)
+## Raster Stickers (`public/images/`)
 
-All raster cutouts are stored as `2x` WebP assets relative to their rendered CSS width, with explicit `width`/`height` attributes and `loading="lazy"` for below-the-fold elements.
+Kept to at most three decorative stickers (`>= 120px` wide) with a uniform `3px` white border, `drop-shadow` filter, and `2x` WebP sizing.
 
 | File | Dimensions (2x) | Rendered Width | Source | Licence |
 |---|---|---|---|---|
 | `public/images/ticket.webp` | `256x211` | `128px` (`w-32`) | Cropped cutout from user-uploaded travel collage (`media_1796707327029_fe0cc9af.jpg`) | User-provided project asset |
-| `public/images/passports.webp` | `160x139` | `80px` (`w-20`) | Cropped cutout from user-uploaded travel collage (`media_1796707327029_fe0cc9af.jpg`) | User-provided project asset |
-| `public/images/around-world.webp` | `192x159` | `96px` (`w-24`) | Cropped cutout from user-uploaded travel collage (`media_1796707327029_fe0cc9af.jpg`) | User-provided project asset |
-| `public/images/suitcase.webp` | `128x218` | `64px` (`w-16`) | Cropped cutout from user-uploaded travel collage (`media_1796707327029_fe0cc9af.jpg`) | User-provided project asset |
-| `public/images/camera.webp` | `112x100` | `56px` (`w-14`) | Cropped cutout from user-uploaded travel collage (`media_1796707327029_fe0cc9af.jpg`) | User-provided project asset |
-| `public/images/palace.webp` | `224x235` | `96px–112px` (`w-24 sm:w-28`) | Cropped cutout from user-uploaded heritage palace illustration (`media_1796707327023_de9fbacc.jpg`) | User-provided project asset |
+| `public/images/palace.webp` | `224x235` | `120px–128px` (`w-[120px] sm:w-32`) | Cropped cutout from user-uploaded heritage palace illustration (`media_1796707327023_de9fbacc.jpg`) | User-provided project asset |
 
-## Inline SVG Components (`components/TravelDecorations.tsx`)
+## Inline SVG Components (`components/TravelDecorations.tsx` & `components/LandingVisuals.tsx`)
 
 Built as vector components using the TripSplit Warm Editorial palette (`#FAF7F2`, `#1B4332`, `#EA580C`).
 
 | Component | Purpose | Source | Licence |
 |---|---|---|---|
-| `CompassSticker` | Decorative compass sticker near auth card | Original inline SVG authored for TripSplit | Project-owned (MIT / Repo Licence) |
-| `BoardingPassSticker` | Decorative boarding pass sticker near auth card | Original inline SVG authored for TripSplit | Project-owned (MIT / Repo Licence) |
-| `PostageStampSticker` | Decorative India/Rajasthan stamp (desktop auth card & mobile hero) | Original inline SVG authored for TripSplit | Project-owned (MIT / Repo Licence) |
-| `SkylineSilhouette` | Low-opacity `#1B4332` footer skyline silhouette | Original inline SVG authored for TripSplit | Project-owned (MIT / Repo Licence) |
-| `TransportIcon` | Plane, train, and car icons along the scroll journey path | Original inline SVG authored for TripSplit | Project-owned (MIT / Repo Licence) |
+| `PostageStampSticker` | Third decorative sticker (`120px` wide) near auth/postcard stack | Original inline SVG authored for TripSplit | Project-owned (MIT / Repo Licence) |
+| `SkylineSilhouette` | `#FAF7F2` skyline silhouette inside the forest-green footer band | Original inline SVG authored for TripSplit | Project-owned (MIT / Repo Licence) |
+| `BackgroundRouteSvg` | Low-opacity full-page dotted route curve behind the landing layout | Original inline SVG authored for TripSplit | Project-owned (MIT / Repo Licence) |
+| `RouteEditorPreview`, `JoinTimelinePreview`, `SplitReceiptPreview`, `DebtSimplificationPreview`, `TripPostcard` | In-page feature previews and Rajasthan trip postcard | Original inline SVG/HTML authored for TripSplit | Project-owned (MIT / Repo Licence) |

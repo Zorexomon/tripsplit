@@ -101,7 +101,15 @@ export function PostageStampSticker({ className = '' }: { className?: string }) 
   );
 }
 
-export function SkylineSilhouette({ className = '' }: { className?: string }) {
+export function SkylineSilhouette({
+  className = '',
+  fill = '#1B4332',
+  opacity = 0.1,
+}: {
+  className?: string;
+  fill?: string;
+  opacity?: number;
+}) {
   return (
     <svg
       viewBox="0 0 1200 110"
@@ -111,8 +119,8 @@ export function SkylineSilhouette({ className = '' }: { className?: string }) {
     >
       <path
         d="M0 110 V88 H42 V64 L54 52 L66 64 V88 H96 V50 H114 V38 H124 V50 H142 V88 H186 V70 C186 58 206 58 206 70 V88 H248 V46 L264 16 L280 46 V88 H326 V60 H352 V44 H368 V60 H392 V88 H444 V56 L464 44 L484 56 V88 H530 V66 H564 V48 C564 36 594 36 594 48 V66 H624 V88 H676 V42 L690 24 L704 42 V88 H756 V62 H794 V34 H812 V62 H846 V88 H896 V54 C896 42 924 42 924 54 V88 H974 V46 L988 20 L1002 46 V88 H1054 V64 H1092 V48 H1116 V64 H1152 V88 H1200 V110 Z"
-        fill="#1B4332"
-        opacity="0.1"
+        fill={fill}
+        opacity={opacity}
       />
     </svg>
   );

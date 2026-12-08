@@ -22,12 +22,22 @@ import {
   EyeOff,
 } from 'lucide-react';
 import {
-  BoardingPassSticker,
-  CompassSticker,
   PostageStampSticker,
   SkylineSilhouette,
   TransportIcon,
 } from '@/components/TravelDecorations';
+import {
+  BackgroundRouteSvg,
+  DebtSimplificationPreview,
+  JoinTimelinePreview,
+  RouteEditorPreview,
+  SplitReceiptPreview,
+  TripPostcard,
+} from '@/components/LandingVisuals';
+import {
+  MultilingualBackdrop,
+  WorldScriptRibbon,
+} from '@/components/MultilingualLayer';
 import {
   AUTH_CHANGE_EVENT,
   loginWithCredentials,
@@ -90,10 +100,11 @@ function LoginPitchView({
   const [lateJoiner, setLateJoiner] = useState(true);
   const [activeVehicle, setActiveVehicle] = useState<'plane' | 'train' | 'car'>('plane');
 
-  const journeyContainerRef = useRef<HTMLDivElement | null>(null);
-  const pathRef = useRef<SVGPathElement | null>(null);
-  const haloRef = useRef<SVGPathElement | null>(null);
-  const vehicleRef = useRef<HTMLDivElement | null>(null);
+  const journeyStageRef = useRef<HTMLDivElement | null>(null);
+  const spinePathRef = useRef<SVGPathElement | null>(null);
+  const spineHaloRef = useRef<SVGPathElement | null>(null);
+  const spinePinsRef = useRef<SVGGElement | null>(null);
+  const spineVehicleRef = useRef<HTMLDivElement | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
   const authCardRef = useRef<HTMLDivElement | null>(null);
@@ -105,102 +116,86 @@ function LoginPitchView({
   }, []);
 
   useEffect(() => {
-    const container = journeyContainerRef.current;
-    const pathEl = pathRef.current;
-    const haloEl = haloRef.current;
-    const vehicleEl = vehicleRef.current;
-    if (!container || !pathEl || !haloEl || !vehicleEl) return;
+    const stage = journeyStageRef.current;
+    const pathEl = spinePathRef.current;
+    const haloEl = spineHaloRef.current;
+    const pinsEl = spinePinsRef.current;
+    const vehicleEl = spineVehicleRef.current;
+    if (!stage || !pathEl || !haloEl || !pinsEl || !vehicleEl) return;
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let cardZones: Array<{ top: number; bottom: number }> = [];
     let targetRatio = 0;
     let currentRatio = 0;
     let currentVeh: 'plane' | 'train' | 'car' = 'plane';
     let rafId = 0;
 
-    const buildPath = () => {
-      const cards = Array.from(container.querySelectorAll<HTMLElement>('[data-chapter]'));
-      if (cards.length < 2) return;
-      const cRect = container.getBoundingClientRect();
-      cardZones = cards.map((card) => {
-        const r = card.getBoundingClientRect();
-        return { top: r.top - cRect.top, bottom: r.bottom - cRect.top };
-      });
-      const points = cards.map((card) => {
-        const r = card.getBoundingClientRect();
-        return {
-          x: r.left - cRect.left + r.width * 0.5,
-          yTop: r.top - cRect.top + 26,
-          yBottom: r.bottom - cRect.top - 26,
-        };
+    const buildSpine = () => {
+      const rows = Array.from(stage.querySelectorAll<HTMLElement>('[data-row]'));
+      if (rows.length < 2) return;
+      const sRect = stage.getBoundingClientRect();
+      const isDesktop = window.innerWidth >= 768;
+      const baseX = isDesktop ? sRect.width / 2 : 22;
+      const swingAmt = isDesktop ? 34 : 12;
+
+      const ys = rows.map((r) => {
+        const rr = r.getBoundingClientRect();
+        return rr.top - sRect.top + rr.height / 2;
       });
 
-      let d = `M ${points[0].x.toFixed(1)} ${points[0].yBottom.toFixed(1)} `;
-      for (let i = 0; i < points.length - 1; i++) {
-        const p1 = points[i];
-        const p2 = points[i + 1];
-        const midY = (p1.yBottom + p2.yTop) / 2;
-        d += `C ${p1.x.toFixed(1)} ${midY.toFixed(1)}, ${p2.x.toFixed(1)} ${midY.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.yTop.toFixed(1)} `;
-        if (i < points.length - 2) {
-          d += `L ${p2.x.toFixed(1)} ${p2.yBottom.toFixed(1)} `;
-        }
+      let d = `M ${baseX.toFixed(1)} ${ys[0].toFixed(1)} `;
+      let pins = `<circle cx="${baseX.toFixed(1)}" cy="${ys[0].toFixed(1)}" r="5" fill="#FAF7F2" stroke="#EA580C" stroke-width="2.5"/>`;
+      for (let i = 0; i < ys.length - 1; i++) {
+        const y1 = ys[i];
+        const y2 = ys[i + 1];
+        const midY = (y1 + y2) / 2;
+        const swing = i % 2 === 0 ? swingAmt : -swingAmt;
+        d += `C ${(baseX + swing).toFixed(1)} ${midY.toFixed(1)}, ${(baseX - swing).toFixed(1)} ${midY.toFixed(1)}, ${baseX.toFixed(1)} ${y2.toFixed(1)} `;
+        pins += `<circle cx="${baseX.toFixed(1)}" cy="${y2.toFixed(1)}" r="5" fill="#FAF7F2" stroke="#EA580C" stroke-width="2.5"/>`;
       }
       pathEl.setAttribute('d', d.trim());
       haloEl.setAttribute('d', d.trim());
+      pinsEl.innerHTML = pins;
     };
 
-    const updateTargets = () => {
+    const positionVehicle = () => {
+      const total = pathEl.getTotalLength();
+      if (total <= 0) return;
+      const len = currentRatio * total;
+      const pt = pathEl.getPointAtLength(len);
+      const ptNext = pathEl.getPointAtLength(Math.min(total, len + 2));
+      const ptPrev = pathEl.getPointAtLength(Math.max(0, len - 2));
+      const angle = Math.atan2(ptNext.y - ptPrev.y, ptNext.x - ptPrev.x) * (180 / Math.PI) + 90;
+
+      const nextVeh: 'plane' | 'train' | 'car' =
+        currentRatio >= 0.66 ? 'car' : currentRatio >= 0.33 ? 'train' : 'plane';
+      if (nextVeh !== currentVeh) {
+        currentVeh = nextVeh;
+        setActiveVehicle(nextVeh);
+      }
+
+      vehicleEl.style.opacity = '1';
+      vehicleEl.style.left = `${pt.x.toFixed(1)}px`;
+      vehicleEl.style.top = `${pt.y.toFixed(1)}px`;
+      vehicleEl.style.transform = `translate(-50%, -50%) rotate(${
+        currentVeh === 'plane' ? angle.toFixed(1) : '0'
+      }deg)`;
+    };
+
+    const updateProgress = () => {
       const docMax = document.documentElement.scrollHeight - window.innerHeight;
       const pageRatio = docMax > 0 ? Math.min(1, Math.max(0, window.scrollY / docMax)) : 0;
       if (progressBarRef.current) {
         progressBarRef.current.style.width = `${Math.round(pageRatio * 100)}%`;
       }
 
-      const cRect = container.getBoundingClientRect();
-      const raw = (window.innerHeight - cRect.top - 120) / (cRect.height + 60);
+      const sRect = stage.getBoundingClientRect();
+      const raw = (window.innerHeight * 0.65 - sRect.top) / Math.max(1, sRect.height * 0.85);
       targetRatio = Math.min(1, Math.max(0, raw));
 
       if (prefersReducedMotion) {
         currentRatio = targetRatio;
         positionVehicle();
       }
-    };
-
-    const positionVehicle = () => {
-      const totalLen = pathEl.getTotalLength();
-      if (totalLen <= 0) return;
-      const len = currentRatio * totalLen;
-      const pt = pathEl.getPointAtLength(len);
-      const ptNext = pathEl.getPointAtLength(Math.min(totalLen, len + 2));
-      const ptPrev = pathEl.getPointAtLength(Math.max(0, len - 2));
-      const angle = Math.atan2(ptNext.y - ptPrev.y, ptNext.x - ptPrev.x) * (180 / Math.PI) + 90;
-
-      let nextVeh: 'plane' | 'train' | 'car' = 'plane';
-      if (cardZones.length >= 3) {
-        const mid2 = (cardZones[1].top + cardZones[1].bottom) / 2;
-        const mid3 = (cardZones[2].top + cardZones[2].bottom) / 2;
-        if (pt.y >= mid3) nextVeh = 'car';
-        else if (pt.y >= mid2) nextVeh = 'train';
-      }
-      if (nextVeh !== currentVeh) {
-        currentVeh = nextVeh;
-        setActiveVehicle(nextVeh);
-      }
-
-      let opacity = 1;
-      for (const z of cardZones) {
-        if (pt.y > z.top - 8 && pt.y < z.bottom + 8) {
-          const dist = Math.min(pt.y - (z.top - 8), z.bottom + 8 - pt.y);
-          opacity = Math.max(0, Math.min(1, 1 - dist / 18));
-          break;
-        }
-      }
-
-      const rot = currentVeh === 'plane' ? angle : 0;
-      vehicleEl.style.opacity = opacity.toFixed(2);
-      vehicleEl.style.left = `${pt.x.toFixed(1)}px`;
-      vehicleEl.style.top = `${pt.y.toFixed(1)}px`;
-      vehicleEl.style.transform = `translate(-50%, -50%) rotate(${rot.toFixed(1)}deg)`;
     };
 
     const tick = () => {
@@ -210,20 +205,20 @@ function LoginPitchView({
       rafId = window.requestAnimationFrame(tick);
     };
 
-    buildPath();
-    updateTargets();
+    buildSpine();
+    updateProgress();
     if (!prefersReducedMotion) {
       rafId = window.requestAnimationFrame(tick);
     }
 
     const onResize = () => {
-      buildPath();
-      updateTargets();
+      buildSpine();
+      updateProgress();
     };
-    window.addEventListener('scroll', updateTargets, { passive: true });
+    window.addEventListener('scroll', updateProgress, { passive: true });
     window.addEventListener('resize', onResize);
     return () => {
-      window.removeEventListener('scroll', updateTargets);
+      window.removeEventListener('scroll', updateProgress);
       window.removeEventListener('resize', onResize);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
@@ -265,7 +260,7 @@ function LoginPitchView({
   const stop = ROUTE_STOPS[activeStop];
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#FAF7F2] text-[#1C1917]">
+    <div className="relative min-h-screen overflow-x-hidden bg-[#FAF7F2] bg-[radial-gradient(#d6cec2_1px,transparent_1px)] [background-size:24px_24px] text-[#1C1917]">
       {/* Scroll Progress Bar */}
       <div className="sticky top-0 z-30 h-1 w-full bg-[#E7E0D6]">
         <div ref={progressBarRef} className="h-full w-0 bg-[#EA580C] transition-[width] duration-75" />
@@ -274,8 +269,12 @@ function LoginPitchView({
       {/* Subtle Ambient Wash */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#FDBA74]/20 via-transparent to-[#1B4332]/10" />
 
+      {/* Low-opacity dotted route SVG & decorative multilingual backdrop */}
+      <BackgroundRouteSvg />
+      <MultilingualBackdrop />
+
       {/* Header */}
-      <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
+      <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-4 py-5 sm:px-8 xl:px-12">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1B4332] text-white shadow-sm">
             <Compass className="h-5 w-5" />
@@ -285,26 +284,21 @@ function LoginPitchView({
         <button
           type="button"
           onClick={jumpToLogin}
-          className="cursor-pointer rounded-full border border-[#D6CEC2] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#EA580C] hover:text-[#EA580C]"
+          className="cursor-pointer rounded-full border border-[#D6CEC2] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#EA580C] hover:text-[#EA580C] lg:hidden"
         >
           Login / Sign Up →
         </button>
       </header>
 
-      <main className="relative z-10 mx-auto grid max-w-6xl items-start gap-10 px-4 pb-24 pt-2 sm:px-6 lg:grid-cols-12">
-        {/* Left: Editorial Hero + Interactive Route + Journey */}
-        <div className="space-y-12 lg:col-span-7">
-          <section className="space-y-6">
-            <div className="flex items-start justify-between gap-4">
-              <h1 className="font-display text-4xl leading-[1.06] tracking-tight text-[#1C1917] sm:text-5xl">
-                Plan multi-stop trips.{' '}
-                <span className="block text-[#EA580C]">Settle debts fairly.</span>
-              </h1>
-              {/* Mobile decoration 1 of 2: Inline SVG Stamp tucked in top-right headline whitespace */}
-              <div className="shrink-0 sm:hidden">
-                <PostageStampSticker className="h-16 w-14 -rotate-[4deg] [filter:drop-shadow(0_4px_8px_rgba(28,25,23,0.14))]" />
-              </div>
-            </div>
+      <main className="relative z-10">
+        {/* Top Fold: Hero (Left) + Login & Trip Postcard (Right) */}
+        <div className="mx-auto grid max-w-7xl items-start gap-10 px-4 pb-16 pt-2 sm:px-8 lg:grid-cols-12 xl:px-12">
+          {/* Left: Editorial Hero */}
+          <section className="space-y-6 lg:col-span-7 lg:pt-2">
+            <h1 className="font-display text-4xl leading-[1.06] tracking-tight text-[#1C1917] sm:text-5xl">
+              Plan multi-stop trips.{' '}
+              <span className="block text-[#EA580C]">Settle debts fairly.</span>
+            </h1>
 
             <p className="max-w-lg text-base leading-relaxed text-[#57534E]">
               Keep your route, shared bills, and final paybacks in one place—so nobody spends the ride home sorting through chat threads.
@@ -336,7 +330,7 @@ function LoginPitchView({
                 ))}
               </div>
 
-              {/* Live Interactive Example Card + Ticket Sticker (Desktop+) */}
+              {/* Live Interactive Example Card + Sticker 1 (>=120px) */}
               <div className="relative mt-5 max-w-md">
                 <img
                   src="/images/ticket.webp"
@@ -374,188 +368,11 @@ function LoginPitchView({
                 {demoLoading ? 'Loading Demo...' : 'Try Demo: Rajasthan Trip'}
                 <ArrowRight className="h-4 w-4" />
               </button>
-              <span className="text-xs text-[#57534E]">Scroll down to travel the route ↓</span>
             </div>
           </section>
 
-          {/* Precision DOM-Aligned Journey Section */}
-          <section ref={journeyContainerRef} className="relative pt-2">
-            <svg
-              className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible"
-              aria-hidden="true"
-            >
-              <path
-                ref={haloRef}
-                fill="none"
-                stroke="#EFE9DF"
-                strokeWidth="6"
-                strokeLinecap="round"
-                opacity="0.65"
-              />
-              <path
-                ref={pathRef}
-                fill="none"
-                stroke="#B8AD9E"
-                strokeWidth="2.5"
-                strokeDasharray="1 9"
-                strokeLinecap="round"
-              />
-            </svg>
-
-            <div
-              ref={vehicleRef}
-              className="pointer-events-none absolute z-10 flex h-8 w-8 items-center justify-center rounded-full border border-[#E7E0D6] bg-[#FAF7F2] text-[#EA580C] shadow-sm"
-              style={{ opacity: 0, transform: 'translate(-50%, -50%)' }}
-            >
-              <TransportIcon mode={activeVehicle} className="h-4 w-4" />
-            </div>
-
-            <div className="relative z-20 space-y-16">
-              {/* Card 1 */}
-              <article
-                data-chapter
-                className="relative rounded-2xl border border-[#E7E0D6] bg-white p-5 shadow-sm sm:mr-14"
-              >
-                <img
-                  src="/images/passports.webp"
-                  alt=""
-                  aria-hidden="true"
-                  width={160}
-                  height={139}
-                  loading="lazy"
-                  className={`pointer-events-none absolute -right-12 top-3 hidden w-20 rotate-[5deg] sm:block ${STICKER_IMG_CLASS}`}
-                />
-                <h3 className="text-base font-bold leading-snug">
-                  Add or reorder stops as plans change
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">
-                  Plans shift on the road. Drop in a surprise detour or swap travel days anytime, and everyone&apos;s itinerary updates together.
-                </p>
-              </article>
-
-              {/* Card 2 */}
-              <article
-                data-chapter
-                className="relative rounded-2xl border border-[#E7E0D6] bg-white p-5 shadow-sm sm:ml-14"
-              >
-                <img
-                  src="/images/around-world.webp"
-                  alt=""
-                  aria-hidden="true"
-                  width={192}
-                  height={159}
-                  loading="lazy"
-                  className={`pointer-events-none absolute -left-20 top-4 hidden w-20 -rotate-[5deg] sm:block ${STICKER_IMG_CLASS}`}
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-bold leading-snug">
-                    Only pay for the days you join
-                  </h3>
-                  <div className="flex rounded-lg p-0.5 text-[11px] font-semibold">
-                    <button
-                      type="button"
-                      onClick={() => setLateJoiner(false)}
-                      className={`cursor-pointer rounded-md px-2.5 py-1 transition ${
-                        !lateJoiner
-                          ? 'bg-[#1B4332] text-white'
-                          : 'bg-[#F3EFE8] text-[#57534E] hover:text-[#1C1917]'
-                      }`}
-                    >
-                      Full trip
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLateJoiner(true)}
-                      className={`cursor-pointer rounded-md px-2.5 py-1 transition ${
-                        lateJoiner
-                          ? 'bg-[#1B4332] text-white'
-                          : 'bg-[#F3EFE8] text-[#57534E] hover:text-[#1C1917]'
-                      }`}
-                    >
-                      Joined mid-way
-                    </button>
-                  </div>
-                </div>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">
-                  {lateJoiner
-                    ? 'Meera joined in Jodhpur—she automatically skips the first two hotel nights and owes ₹1,180 instead of ₹2,450.'
-                    : 'Since Meera was there from the start in Jaipur, she shares every stay and ride equally (₹2,450).'}
-                </p>
-              </article>
-
-              {/* Card 3 */}
-              <article
-                data-chapter
-                className="relative rounded-2xl border border-[#E7E0D6] bg-white p-5 shadow-sm sm:mr-14"
-              >
-                <img
-                  src="/images/suitcase.webp"
-                  alt=""
-                  aria-hidden="true"
-                  width={128}
-                  height={218}
-                  loading="lazy"
-                  className={`pointer-events-none absolute -right-12 -top-2 hidden w-16 rotate-[3deg] sm:block ${STICKER_IMG_CLASS}`}
-                />
-                <h3 className="text-base font-bold leading-snug">
-                  Splits down to the last rupee
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">
-                  Whether you split equally or enter custom amounts, every bill adds up cleanly with zero awkward rounding arguments.
-                </p>
-              </article>
-
-              {/* Card 4 */}
-              <article
-                data-chapter
-                className="relative rounded-2xl border border-[#E7E0D6] bg-white p-5 shadow-sm sm:ml-14"
-              >
-                <img
-                  src="/images/camera.webp"
-                  alt=""
-                  aria-hidden="true"
-                  width={112}
-                  height={100}
-                  loading="lazy"
-                  className={`pointer-events-none absolute -left-16 bottom-3 hidden w-14 -rotate-[6deg] sm:block ${STICKER_IMG_CLASS}`}
-                />
-                <h3 className="text-base font-bold leading-snug">
-                  Fewer transfers to settle up
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">
-                  Instead of everyone paying five different people back, TripSplit simplifies the math into just one or two quick payments.
-                </p>
-              </article>
-            </div>
-          </section>
-
-          {/* Heritage Palace Cutout (Mobile decoration 2 of 2: in its own flex row away from form/buttons) */}
-          <div className="relative flex items-center gap-5 pt-2">
-            <img
-              src="/images/palace.webp"
-              alt="Heritage Indian palace illustration"
-              width={224}
-              height={235}
-              loading="lazy"
-              className={`w-24 shrink-0 -rotate-[2deg] sm:w-28 ${STICKER_IMG_CLASS}`}
-            />
-            <p className="text-xs leading-relaxed text-[#57534E]">
-              Built for road trips, weekend getaways, and multi-city circuits across India and beyond.
-            </p>
-          </div>
-        </div>
-
-        {/* Right: Sticky Auth Card with Inline SVG Stickers (Desktop+) */}
-        <div ref={authCardRef} className="relative lg:col-span-5 lg:sticky lg:top-8">
-          <div className="pointer-events-none absolute -left-6 -top-8 z-0 hidden -rotate-[5deg] [filter:drop-shadow(0_4px_10px_rgba(28,25,23,0.14))] sm:block">
-            <BoardingPassSticker className="h-auto w-24" />
-          </div>
-          <div className="pointer-events-none absolute -right-5 -top-7 z-0 hidden rotate-[4deg] [filter:drop-shadow(0_4px_10px_rgba(28,25,23,0.14))] sm:block">
-            <CompassSticker className="h-20 w-20" />
-          </div>
-          <div className="pointer-events-none absolute -bottom-12 -left-10 z-0 hidden -rotate-[4deg] [filter:drop-shadow(0_4px_10px_rgba(28,25,23,0.16))] sm:block">
-            <PostageStampSticker className="h-auto w-20" />
-          </div>
+          {/* Right: Auth Card + Trip Postcard (matched widths) */}
+          <div ref={authCardRef} className="space-y-6 lg:col-span-5">
 
           <div className="relative z-10 rounded-2xl border border-[#E7E0D6] bg-white p-6 shadow-2xl shadow-[#1C1917]/8 sm:p-7">
             <div className="mb-5 flex items-start justify-between gap-2">
@@ -671,13 +488,200 @@ function LoginPitchView({
               </button>
             </form>
           </div>
+
+          {/* Trip Postcard + Stamp Sticker (Sticker 3 >=120px) below the login card */}
+          <div className="relative">
+            <div className="pointer-events-none absolute -bottom-8 -right-6 z-0 hidden rotate-[4deg] [filter:drop-shadow(0_4px_10px_rgba(28,25,23,0.16))] sm:block">
+              <PostageStampSticker className="h-auto w-[120px]" />
+            </div>
+            <TripPostcard />
+          </div>
+        </div>
+        </div>
+
+        {/* World Script Ribbon + Full-Bleed Alternating Journey Showcase */}
+        <WorldScriptRibbon />
+        <section className="w-full border-y border-[#E7E0D6] bg-[#F3EFE8]/65">
+          <div
+            ref={journeyStageRef}
+            className="relative mx-auto max-w-7xl px-4 py-14 pl-12 sm:px-8 md:pl-8 xl:px-12"
+          >
+            <svg
+              className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible"
+              aria-hidden="true"
+            >
+              <path
+                ref={spineHaloRef}
+                fill="none"
+                stroke="#EFE9DF"
+                strokeWidth="6"
+                strokeLinecap="round"
+                opacity="0.7"
+              />
+              <path
+                ref={spinePathRef}
+                fill="none"
+                stroke="#B8AD9E"
+                strokeWidth="2.5"
+                strokeDasharray="1 9"
+                strokeLinecap="round"
+              />
+              <g ref={spinePinsRef} />
+            </svg>
+
+            <div
+              ref={spineVehicleRef}
+              className="pointer-events-none absolute z-20 flex h-9 w-9 items-center justify-center rounded-full border border-[#E7E0D6] bg-[#FAF7F2] text-[#EA580C] shadow-sm"
+              style={{ opacity: 0, transform: 'translate(-50%, -50%)' }}
+            >
+              <TransportIcon mode={activeVehicle} className="h-4 w-4" />
+            </div>
+
+            <div className="relative z-10 space-y-16 md:space-y-20">
+              {/* Row 1: Unboxed Editorial Copy Left | Visual Right */}
+              <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-2 md:gap-20" data-row>
+                <div className="order-1 space-y-2.5">
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[#EA580C]">
+                    Flexible Itinerary
+                  </p>
+                  <h3 className="font-display text-[clamp(1.25rem,2.1vw,1.65rem)] leading-snug text-[#1C1917]">
+                    Add or reorder stops as plans change
+                  </h3>
+                  <p className="text-sm leading-relaxed text-[#57534E]">
+                    Plans shift on the road. Drop in a surprise detour or swap travel days anytime, and everyone&apos;s itinerary updates together.
+                  </p>
+                </div>
+                <div className="order-2">
+                  <RouteEditorPreview />
+                </div>
+              </div>
+
+              {/* Row 2: Visual Left | Unboxed Editorial Copy Right */}
+              <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-2 md:gap-20" data-row>
+                <div className="order-1 space-y-3 md:order-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[#EA580C]">
+                      Fair Attendance
+                    </p>
+                    <div className="flex rounded-lg border border-[#E7E0D6] bg-white p-0.5 text-[11px] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setLateJoiner(false)}
+                        className={`cursor-pointer rounded-md px-2.5 py-1 transition ${
+                          !lateJoiner
+                            ? 'bg-[#1B4332] text-white'
+                            : 'text-[#57534E] hover:text-[#1C1917]'
+                        }`}
+                      >
+                        Full trip
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLateJoiner(true)}
+                        className={`cursor-pointer rounded-md px-2.5 py-1 transition ${
+                          lateJoiner
+                            ? 'bg-[#1B4332] text-white'
+                            : 'text-[#57534E] hover:text-[#1C1917]'
+                        }`}
+                      >
+                        Joined mid-way
+                      </button>
+                    </div>
+                  </div>
+                  <h3 className="font-display text-[clamp(1.25rem,2.1vw,1.65rem)] leading-snug text-[#1C1917]">
+                    Only pay for the days you join
+                  </h3>
+                  <p className="text-sm leading-relaxed text-[#57534E]">
+                    {lateJoiner
+                      ? 'Meera joined in Jodhpur—she automatically skips the first two hotel nights and owes ₹1,180 instead of ₹2,450.'
+                      : 'Since Meera was there from the start in Jaipur, she shares every stay and ride equally (₹2,450).'}
+                  </p>
+                </div>
+                <div className="order-2 md:order-1">
+                  <JoinTimelinePreview />
+                </div>
+              </div>
+
+              {/* Row 3: Unboxed Editorial Copy Left | Visual Right */}
+              <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-2 md:gap-20" data-row>
+                <div className="order-1 space-y-2.5">
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[#EA580C]">
+                    Exact Math
+                  </p>
+                  <h3 className="font-display text-[clamp(1.25rem,2.1vw,1.65rem)] leading-snug text-[#1C1917]">
+                    Splits down to the last rupee
+                  </h3>
+                  <p className="text-sm leading-relaxed text-[#57534E]">
+                    Whether you split equally or enter custom amounts, every bill adds up cleanly with zero awkward rounding arguments.
+                  </p>
+                </div>
+                <div className="order-2">
+                  <SplitReceiptPreview />
+                </div>
+              </div>
+
+              {/* Row 4: Visual Left | Unboxed Editorial Copy Right */}
+              <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-2 md:gap-20" data-row>
+                <div className="order-1 space-y-2.5 md:order-2">
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[#EA580C]">
+                    Simple Paybacks
+                  </p>
+                  <h3 className="font-display text-[clamp(1.25rem,2.1vw,1.65rem)] leading-snug text-[#1C1917]">
+                    Fewer transfers to settle up
+                  </h3>
+                  <p className="text-sm leading-relaxed text-[#57534E]">
+                    Instead of everyone paying five different people back, TripSplit simplifies the math into just one or two quick payments.
+                  </p>
+                </div>
+                <div className="order-2 md:order-1">
+                  <DebtSimplificationPreview />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Heritage Palace Sticker (Sticker 2 >=120px, clear of inputs & buttons) */}
+        <div className="mx-auto flex max-w-7xl items-center gap-5 px-4 py-12 sm:px-8 xl:px-12">
+          <img
+            src="/images/palace.webp"
+            alt="Heritage Indian palace illustration"
+            width={224}
+            height={235}
+            loading="lazy"
+            className={`w-[120px] shrink-0 -rotate-[2deg] sm:w-32 ${STICKER_IMG_CLASS}`}
+          />
+          <p className="text-sm leading-relaxed text-[#57534E]">
+            Built for road trips, weekend getaways, and multi-city circuits across India and beyond.
+          </p>
         </div>
       </main>
 
-      {/* Inline SVG Skyline Silhouette */}
-      <div className="pointer-events-none relative z-0 w-full overflow-hidden">
-        <SkylineSilhouette className="h-20 w-full sm:h-24" />
-      </div>
+      {/* Solid Forest-Green Footer Band with SVG Skyline & Demo CTA */}
+      <footer className="relative z-10 bg-[#1B4332] text-[#FAF7F2]">
+        <div className="pointer-events-none w-full overflow-hidden">
+          <SkylineSilhouette fill="#FAF7F2" opacity={0.14} className="h-16 w-full sm:h-20" />
+        </div>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 pb-8 pt-2 sm:px-8 xl:px-12">
+          <div>
+            <p className="font-display text-xl text-[#FAF7F2]">
+              Ready to plan your next group trip?
+            </p>
+            <p className="mt-1 text-xs text-[#FAF7F2]/80">
+              Jump straight into the 6-day Rajasthan Circuit demo—no account required.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleDemoWithoutLogin}
+            disabled={demoLoading}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#EA580C] px-5 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-[#C2410C] disabled:opacity-60"
+          >
+            {demoLoading ? 'Loading Demo...' : 'Try Demo: Rajasthan Trip'}
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+      </footer>
     </div>
   );
 }
