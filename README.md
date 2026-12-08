@@ -4,7 +4,7 @@ Collaborative Group Trip Planner with Multi-Stop Routes and Smart Expense Settle
 
 ## Live Deployment
 
-- **Live App (Vercel):** `https://tripsplit-navy.vercel.app/` *(replace with your Vercel Production URL)*
+- **Live App (Vercel):** `https://tripsplit-navy.vercel.app/`
 - **GitHub Repository:** https://github.com/Zorexomon/tripsplit
 
 ## Core Features
