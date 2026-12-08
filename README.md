@@ -13,7 +13,7 @@ Collaborative Group Trip Planner with Multi-Stop Routes and Smart Expense Settle
 - **Multi-City & Single-City Trips:** Create trips with name, origin, destination, start/end dates, base currency (`INR`, `USD`, `EUR`, `GBP`), and `Private` or `Public` visibility.
 - **Shareable Join Codes & Invite Links:** Invite travelers via a 6-character join code or direct invite URL (`/join=<code>`).
 - **Role-Based Access & Ownership Isolation:** Admin and Member roles; users only see trips they created or joined, with direct URL access checks on private trips.
-- **Mid-Trip Joins & Early Exits:** Records `joined_at` timestamps automatically and lets Admins mark members as left (`left_at`) or reactivate them.
+- **Mid-Trip Joins & Early Exits:** Records `joined_at` timestamps automatically; Admins can mark members as left (`left_at`) or reactivate them, while non-admin members can leave only their own trip account via **Leave Trip**.
 - **Delete Trips:** Trip owners/admins can delete trips directly from **My Trips** with inline two-step confirmation.
 
 ### 2. Multi-Stop Route Planning
@@ -28,7 +28,7 @@ Collaborative Group Trip Planner with Multi-Stop Routes and Smart Expense Settle
 - **Live Net Balances:** Real-time running balance cards showing who is owed and who owes at any point in the trip.
 
 ### 4. End-of-Trip Analysis & Minimized Settlement
-- **Trip Closure Summary:** Total trip cost and per-person spend.
+- **Trip Closure & Expense Locking:** Admins can lock/close or reopen a trip from either the **Settlements** page (`Lock Expenses`) or the trip's **Settlement & Charts** tab (`Close Trip & Finalize`), displaying total trip cost and per-person spend.
 - **Interactive Charts (Recharts):** Category-wise spending pie chart and day-wise spending trend bar chart.
 - **Paid vs. Consumed Breakdown:** Clear comparison of what each person paid versus what they actually consumed.
 - **Minimized Debt Simplification:** Greedy min-cash-flow settlement plan showing the fewest possible `X pays Y` transactions.
