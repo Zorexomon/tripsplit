@@ -15,12 +15,14 @@ import {
   LogIn,
 } from 'lucide-react';
 import { AUTH_CHANGE_EVENT, type AuthSession } from '@/lib/auth';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import {
   listMyJoinRequestTripIds,
   listPublicTripsBatch,
   listTravelFriends,
   listTrips,
   requestToJoinTrip,
+  subscribeToPublicTrips,
   type PublicTripSummary,
   type TravelFriend,
 } from '@/lib/trip-store';
@@ -87,40 +89,51 @@ export default function SocialsPage() {
   useEffect(() => {
     if (!session) return;
     let cancelled = false;
+    const activeSession = session;
 
-    Promise.all([
-      listTravelFriends(session.email, session.displayName),
-      listTrips(),
-    ])
-      .then(([f, trips]) => {
-        if (cancelled) return;
-        setFriends(f);
-        const active = trips.filter((t) => t.trip.status === 'active');
-        setMyActiveTrips(active);
-        if (active.length > 0) setSelectedTripId(active[0].trip.id);
-        setFriendsLoading(false);
-      })
-      .catch(() => {
-        if (!cancelled) setFriendsLoading(false);
-      });
+    function loadSocialData() {
+      Promise.all([
+        listTravelFriends(activeSession.email, activeSession.displayName),
+        listTrips(),
+      ])
+        .then(([f, trips]) => {
+          if (cancelled) return;
+          setFriends(f);
+          const active = trips.filter((t) => t.trip.status === 'active');
+          setMyActiveTrips(active);
+          setSelectedTripId((prev) => prev || (active[0]?.trip.id ?? ''));
+          setFriendsLoading(false);
+        })
+        .catch(() => {
+          if (!cancelled) setFriendsLoading(false);
+        });
 
-    Promise.all([
-      listPublicTripsBatch(0, BATCH_SIZE, session.email),
-      listMyJoinRequestTripIds(session.email),
-    ])
-      .then(([batch, reqMap]) => {
-        if (cancelled) return;
-        setPublicTrips(batch.items);
-        setHasMore(batch.hasMore);
-        setRequestStatuses(reqMap);
-        setPublicLoading(false);
-      })
-      .catch(() => {
-        if (!cancelled) setPublicLoading(false);
-      });
+      Promise.all([
+        listPublicTripsBatch(0, BATCH_SIZE, activeSession.email),
+        listMyJoinRequestTripIds(activeSession.email),
+      ])
+        .then(([batch, reqMap]) => {
+          if (cancelled) return;
+          setPublicTrips(batch.items);
+          setHasMore(batch.hasMore);
+          setRequestStatuses(reqMap);
+          setPublicLoading(false);
+        })
+        .catch(() => {
+          if (!cancelled) setPublicLoading(false);
+        });
+    }
+
+    loadSocialData();
+    const unsub = subscribeToPublicTrips(loadSocialData);
+    const intervalId = isSupabaseConfigured
+      ? window.setInterval(loadSocialData, 8000)
+      : null;
 
     return () => {
       cancelled = true;
+      unsub();
+      if (intervalId !== null) window.clearInterval(intervalId);
     };
   }, [session]);
 

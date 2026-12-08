@@ -963,7 +963,7 @@ function AuthenticatedHome({ session }: { session: AuthSession }) {
                 placeholder={
                   tripMode === 'single_city'
                     ? 'e.g., Goa Weekend'
-                    : 'e.g., Rajasthan Royal Circuit'
+                    : 'e.g., Goa Beach Weekend'
                 }
                 className="w-full rounded-xl border border-line px-3.5 py-2.5 text-sm text-ink placeholder:text-placeholder focus:border-accent focus:outline-none"
               />

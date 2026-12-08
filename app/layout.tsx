@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Calistoga, Inter, JetBrains_Mono } from "next/font/google";
 import Sidebar from "@/components/Sidebar";
+import JoinRequestNotifications from "@/components/JoinRequestNotifications";
 import "./globals.css";
 
 const calistoga = Calistoga({
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </Suspense>
           <div className="min-w-0 flex-1">{children}</div>
         </div>
+        <JoinRequestNotifications />
       </body>
     </html>
   );

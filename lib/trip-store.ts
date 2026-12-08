@@ -907,6 +907,7 @@ export function subscribeToTrip(tripId: string, onChange: () => void): () => voi
 }
 
 const JOIN_REQUESTS_LOCAL_KEY = 'tripsplit_join_requests_v1';
+export const JOIN_REQUESTS_CHANGE_EVENT = 'tripsplit_join_requests_change';
 
 function readLocalJoinRequests(): JoinRequest[] {
   if (typeof window === 'undefined') return [];
@@ -918,9 +919,52 @@ function readLocalJoinRequests(): JoinRequest[] {
   }
 }
 
-function writeLocalJoinRequests(requests: JoinRequest[]) {
+function writeLocalJoinRequests(requests: JoinRequest[], tripId?: string) {
   if (typeof window === 'undefined') return;
   window.localStorage.setItem(JOIN_REQUESTS_LOCAL_KEY, JSON.stringify(requests));
+  window.dispatchEvent(new Event(JOIN_REQUESTS_CHANGE_EVENT));
+  if (typeof BroadcastChannel !== 'undefined') {
+    const ch = new BroadcastChannel('tripsplit_sync');
+    ch.postMessage({ type: 'join_requests', tripId });
+    ch.close();
+  }
+}
+
+export function subscribeToPublicTrips(onChange: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+
+  const cleanups: Array<() => void> = [];
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    const ch = new BroadcastChannel('tripsplit_sync');
+    ch.onmessage = () => onChange();
+    cleanups.push(() => ch.close());
+  }
+
+  const onStorage = (ev: StorageEvent) => {
+    if (!ev.key || ev.key === LOCAL_STORAGE_KEY || ev.key === JOIN_REQUESTS_LOCAL_KEY) {
+      onChange();
+    }
+  };
+  window.addEventListener('storage', onStorage);
+  cleanups.push(() => window.removeEventListener('storage', onStorage));
+
+  if (isSupabaseConfigured) {
+    const supabase = getSupabaseClient();
+    const channel = supabase
+      .channel('public-trips-feed')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'trips' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_members' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'join_requests' }, onChange)
+      .subscribe();
+    cleanups.push(() => {
+      supabase.removeChannel(channel);
+    });
+  }
+
+  return () => {
+    for (const fn of cleanups) fn();
+  };
 }
 
 export async function updateTripVisibility(
@@ -1136,7 +1180,7 @@ export async function requestToJoinTrip(
       created_at: new Date().toISOString(),
     };
     all.push(req);
-    writeLocalJoinRequests(all);
+    writeLocalJoinRequests(all, tripId);
     return req;
   }
 
@@ -1221,7 +1265,7 @@ export async function respondToJoinRequest(
     const all = readLocalJoinRequests().map((r) =>
       r.id === request.id ? { ...r, status: action } : r
     );
-    writeLocalJoinRequests(all);
+    writeLocalJoinRequests(all, request.trip_id);
 
     if (action === 'approved') {
       const store = readLocalStore();
@@ -1276,4 +1320,114 @@ export async function respondToJoinRequest(
       if (insErr) throw insErr;
     }
   }
+}
+
+export interface AdminPendingJoinRequest {
+  request: JoinRequest;
+  tripName: string;
+}
+
+export async function fetchPendingJoinRequestsForAdmin(
+  adminEmail: string
+): Promise<AdminPendingJoinRequest[]> {
+  const cleanEmail = adminEmail.trim().toLowerCase();
+  if (!cleanEmail) return [];
+
+  if (!isSupabaseConfigured) {
+    const store = readLocalStore();
+    const adminTripNames = new Map<string, string>();
+    for (const data of Object.values(store)) {
+      if (isLegacyDemoTrip(data)) continue;
+      const isAdmin = data.members.some(
+        (m) =>
+          m.role === 'admin' &&
+          m.user_email?.trim().toLowerCase() === cleanEmail
+      );
+      if (isAdmin) {
+        adminTripNames.set(data.trip.id, data.trip.name);
+      }
+    }
+    if (adminTripNames.size === 0) return [];
+    return readLocalJoinRequests()
+      .filter((r) => r.status === 'pending' && adminTripNames.has(r.trip_id))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((request) => ({
+        request,
+        tripName: adminTripNames.get(request.trip_id) ?? 'Group Trip',
+      }));
+  }
+
+  const supabase = getSupabaseClient();
+  const { data: adminMembers, error: memErr } = await supabase
+    .from('trip_members')
+    .select('trip_id')
+    .ilike('user_email', cleanEmail)
+    .eq('role', 'admin');
+
+  if (memErr || !adminMembers || adminMembers.length === 0) return [];
+
+  const tripIds = Array.from(
+    new Set(adminMembers.map((m) => m.trip_id as string))
+  );
+
+  const [reqsRes, tripsRes] = await Promise.all([
+    supabase
+      .from('join_requests')
+      .select('*')
+      .in('trip_id', tripIds)
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false }),
+    supabase.from('trips').select('id, name').in('id', tripIds),
+  ]);
+
+  if (reqsRes.error || !reqsRes.data) return [];
+  const nameMap = new Map<string, string>(
+    ((tripsRes.data ?? []) as Array<{ id: string; name: string }>).map((t) => [
+      t.id,
+      t.name,
+    ])
+  );
+
+  return (reqsRes.data as JoinRequest[]).map((request) => ({
+    request,
+    tripName: nameMap.get(request.trip_id) ?? 'Group Trip',
+  }));
+}
+
+export function subscribeToAdminJoinRequests(onChange: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+
+  const cleanups: Array<() => void> = [];
+
+  window.addEventListener(JOIN_REQUESTS_CHANGE_EVENT, onChange);
+  cleanups.push(() => window.removeEventListener(JOIN_REQUESTS_CHANGE_EVENT, onChange));
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    const ch = new BroadcastChannel('tripsplit_sync');
+    ch.onmessage = () => onChange();
+    cleanups.push(() => ch.close());
+  }
+
+  const onStorage = (ev: StorageEvent) => {
+    if (!ev.key || ev.key === JOIN_REQUESTS_LOCAL_KEY || ev.key === LOCAL_STORAGE_KEY) {
+      onChange();
+    }
+  };
+  window.addEventListener('storage', onStorage);
+  cleanups.push(() => window.removeEventListener('storage', onStorage));
+
+  if (isSupabaseConfigured) {
+    const supabase = getSupabaseClient();
+    const channel = supabase
+      .channel('admin-join-requests-feed')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'join_requests' }, onChange)
+      .subscribe();
+    cleanups.push(() => {
+      supabase.removeChannel(channel);
+    });
+  }
+
+  return () => {
+    for (const fn of cleanups) fn();
+  };
 }

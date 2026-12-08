@@ -53,7 +53,7 @@ export default function TripsPage() {
           <Briefcase className="mx-auto mb-3 h-10 w-10 text-ink-muted" />
           <h2 className="text-base font-semibold text-ink">No trips yet</h2>
           <p className="mt-1 text-sm text-ink-3">
-            Create a new trip, join one with a code, or try the Rajasthan demo from the sidebar.
+            Create a new trip or join one with a code.
           </p>
           <Link
             href="/"
