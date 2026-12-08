@@ -103,6 +103,7 @@ export default function MembersPanel({
   }
 
   async function handleLeaveToggle(m: TripMember) {
+    if (!isAdmin && (!m.is_active || m.id !== currentMember?.id)) return;
     if (m.is_active) {
       const defaultDate = new Date().toISOString().slice(0, 10);
       const exitDate = window.prompt(
@@ -249,7 +250,7 @@ export default function MembersPanel({
                 </div>
               </div>
 
-              {isAdmin && (
+              {isAdmin ? (
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleRoleToggle(m)}
@@ -276,7 +277,15 @@ export default function MembersPanel({
                     )}
                   </button>
                 </div>
-              )}
+              ) : m.id === currentMember?.id && m.is_active ? (
+                <button
+                  type="button"
+                  onClick={() => handleLeaveToggle(m)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-owes/10 px-2.5 py-1.5 text-xs font-medium text-owes transition hover:bg-owes/20"
+                >
+                  <UserMinus className="h-3.5 w-3.5" /> Leave Trip
+                </button>
+              ) : null}
             </div>
           ))}
         </div>
