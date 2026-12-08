@@ -102,30 +102,62 @@ function getCuratedGuide(
   };
 }
 
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQUESTS = 30;
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const entry = rateBuckets.get(ip);
+  if (!entry || now >= entry.resetAt) {
+    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > RATE_MAX_REQUESTS;
+}
+
 export async function POST(request: Request) {
   try {
+    const clientIp =
+      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+    if (isRateLimited(clientIp)) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a moment.' },
+        { status: 429 }
+      );
+    }
+
     const body = (await request.json()) as {
       city?: string;
       duration?: string;
       travelMode?: string;
       exclude?: string[];
     };
-    const city = body.city?.trim();
-    if (!city) {
+    const city = typeof body.city === 'string' ? body.city.trim() : '';
+    if (!city || city.length > 80) {
       return NextResponse.json(
-        { error: 'City name is required.' },
+        { error: 'City name must be between 1 and 80 characters.' },
         { status: 400 }
       );
     }
 
+    const duration =
+      typeof body.duration === 'string' ? body.duration.trim().slice(0, 40) : undefined;
+    const travelMode =
+      typeof body.travelMode === 'string' ? body.travelMode.trim().slice(0, 40) : undefined;
+
     const excludeList = Array.isArray(body.exclude)
-      ? body.exclude.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+      ? body.exclude
+          .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+          .map((x) => x.trim().slice(0, 60))
+          .slice(0, 10)
       : [];
 
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) {
       return NextResponse.json(
-        getCuratedGuide(city, body.duration, body.travelMode)
+        getCuratedGuide(city, duration, travelMode)
       );
     }
 
@@ -135,8 +167,8 @@ export async function POST(request: Request) {
         : '';
 
     const prompt = `Give concise travel suggestions for a group trip stop in "${city}"${
-      body.duration ? ` (stay: ${body.duration})` : ''
-    }${body.travelMode ? ` (arriving by ${body.travelMode})` : ''}.${excludeNote}
+      duration ? ` (stay: ${duration})` : ''
+    }${travelMode ? ` (arriving by ${travelMode})` : ''}.${excludeNote}
 Return ONLY valid JSON with this exact shape:
 {
   "places": ["3-4 must-visit places"],

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -26,8 +27,12 @@ import type { FullTripData } from '@/lib/demo-data';
 import RoutePlanner from '@/components/RoutePlanner';
 import ExpenseTracker from '@/components/ExpenseTracker';
 import MembersPanel from '@/components/MembersPanel';
-import AnalyticsSettlement from '@/components/AnalyticsSettlement';
 import TripVisibilityToggle from '@/components/TripVisibilityToggle';
+
+const AnalyticsSettlement = dynamic(
+  () => import('@/components/AnalyticsSettlement'),
+  { ssr: false }
+);
 
 type TabKey = 'route' | 'expenses' | 'members' | 'settlement';
 

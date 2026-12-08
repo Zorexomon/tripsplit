@@ -328,7 +328,11 @@ export default function AnalyticsSettlement({
                 Category-Wise Spend
               </h3>
             </div>
-            <div className="h-64 w-full">
+            <div
+              role="img"
+              aria-label={`Category-wise spending breakdown: ${categoryData.map((c) => `${c.name} ${c.percentage}%`).join(', ')}`}
+              className="h-64 w-full"
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -379,7 +383,11 @@ export default function AnalyticsSettlement({
                 Day-Wise Spending Trend
               </h3>
             </div>
-            <div className="h-64 w-full">
+            <div
+              role="img"
+              aria-label={`Day-wise spending trend: ${dayData.map((d) => `${d.date}: ${d.amount}`).join(', ')}`}
+              className="h-64 w-full"
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={dayData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E7E0D6" />

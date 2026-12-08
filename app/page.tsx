@@ -1,6 +1,7 @@
 'use client';
 
 import React, { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -332,7 +333,7 @@ function LoginPitchView({
 
               {/* Live Interactive Example Card + Sticker 1 (>=120px) */}
               <div className="relative mt-5 max-w-md">
-                <img
+                <Image
                   src="/images/ticket.webp"
                   alt=""
                   aria-hidden="true"
@@ -643,7 +644,7 @@ function LoginPitchView({
 
         {/* Heritage Palace Sticker (Sticker 2 >=120px, clear of inputs & buttons) */}
         <div className="mx-auto flex max-w-7xl items-center gap-5 px-4 py-12 sm:px-8 xl:px-12">
-          <img
+          <Image
             src="/images/palace.webp"
             alt="Heritage Indian palace illustration"
             width={224}

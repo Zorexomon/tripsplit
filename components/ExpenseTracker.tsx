@@ -334,15 +334,21 @@ export default function ExpenseTracker({
 
       {/* Add Expense Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 backdrop-blur-sm">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-expense-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 backdrop-blur-sm"
+        >
           <form
             onSubmit={handleSubmit}
             className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
           >
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-ink">Add Expense</h3>
+              <h3 id="add-expense-title" className="text-lg font-bold text-ink">Add Expense</h3>
               <button
                 type="button"
+                aria-label="Close modal"
                 onClick={() => setShowModal(false)}
                 className="rounded-lg p-1 text-ink-muted hover:bg-surface-muted"
               >
@@ -351,7 +357,7 @@ export default function ExpenseTracker({
             </div>
 
             {formError && (
-              <div className="mb-4 flex items-start gap-2 rounded-xl border border-owes/30 bg-owes/10 p-3 text-xs text-owes">
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-xl border border-owes/30 bg-owes/10 p-3 text-xs text-owes">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{formError}</span>
               </div>
